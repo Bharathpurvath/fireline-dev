@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=29';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=29';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=29';
-import { GLTFLoader } from './GLTFLoader.js?v=29';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=29';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=29';
+import * as THREE from './three.module.min.js?v=30';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=30';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=30';
+import { GLTFLoader } from './GLTFLoader.js?v=30';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=30';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=30';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -41,7 +41,7 @@ const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').mat
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -152,6 +152,13 @@ const chars = [];
 let zoneWall = null, zoneRing = null, nextRing = null, tracerLines = null;
 const MAX_TRACERS = 220;
 
+// solid palette: lightened so a face in shade still reads near sRGB 115-125
+const PALETTE = {
+  building: 0xe2dbcc, container: 0xeb9554, rock: 0x9b998f,
+  temple: 0xe0d6c1, pillar: 0xd2c7b0, stall: 0xcc9a64, bund: 0x6f7554,
+  tank: 0xc7ccc3, ramp: 0xaea696, fallback: 0xcfc9bc,
+};
+
 function buildProps(m) {
   // obstacles
   obstaclesMesh = new THREE.InstancedMesh(boxGeo, matWhite(), m.obstacles.length);
@@ -160,13 +167,7 @@ function buildProps(m) {
     tmpS.set(o.w, o.h, o.d);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
     obstaclesMesh.setMatrixAt(i, tmpMat);
-    const palette = {
-      building: 0xb5afa3, container: 0xa9673a, rock: 0x7c7a72,
-      temple: 0xb3ab9a, pillar: 0xa89f8d, stall: 0x8d6a45, bund: 0x6f7554,
-      tank: 0x9fa39c, ramp: 0x8b8578,
-    };
-    const c = palette[o.kind] || 0xa8a49a;
-    obstaclesMesh.setColorAt(i, col.setHex(c));
+    obstaclesMesh.setColorAt(i, col.setHex(PALETTE[o.kind] || PALETTE.fallback));
   });
   obstaclesMesh.instanceMatrix.needsUpdate = true;
   if (obstaclesMesh.instanceColor) obstaclesMesh.instanceColor.needsUpdate = true;
@@ -175,14 +176,16 @@ function buildProps(m) {
   scene.add(obstaclesMesh);
 
   // a dark plinth at the base of every solid: cheap contact grounding
-  plinthMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x8c887e }), m.obstacles.length);
+  plinthMesh = new THREE.InstancedMesh(boxGeo, matWhite(), m.obstacles.length);
   m.obstacles.forEach((o, i) => {
-    tmpV.set(o.x, 0.22, o.z);
-    tmpS.set(o.w * 1.05, 0.44, o.d * 1.05);
+    tmpV.set(o.x, 0.1, o.z);
+    tmpS.set(o.w * 1.05, 0.2, o.d * 1.05);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
     plinthMesh.setMatrixAt(i, tmpMat);
+    plinthMesh.setColorAt(i, col.setHex(PALETTE[o.kind] || PALETTE.fallback).multiplyScalar(0.45));
   });
   plinthMesh.instanceMatrix.needsUpdate = true;
+  if (plinthMesh.instanceColor) plinthMesh.instanceColor.needsUpdate = true;
   plinthMesh.receiveShadow = true;
   scene.add(plinthMesh);
 
