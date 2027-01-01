@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=44';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=44';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=44';
-import { GLTFLoader } from './GLTFLoader.js?v=44';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=44';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=44';
+import * as THREE from './three.module.min.js?v=45';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=45';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=45';
+import { GLTFLoader } from './GLTFLoader.js?v=45';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=45';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=45';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -320,19 +320,42 @@ function buildProps(m) {
 
   buildFacades(m);
 
-  // trees
-  treesTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.6, 5), new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
-  treesLeaf = new THREE.InstancedMesh(new THREE.ConeGeometry(1.7, 3.6, 6), new THREE.MeshLambertMaterial({ color: 0x46603a }), m.trees.length);
+  // trees: a tapered bark trunk plus a cluster of faceted foliage blobs, so the crown
+  // reads as leaves rather than as a single cone. All instanced: two draw calls.
+  const BLOBS = 5;
+  const LEAF_COLS = [0x3d5c33, 0x47693a, 0x35502c, 0x516f3c];
+  treesTrunk = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.15, 0.32, 3.1, 6),
+    new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
+  treesLeaf = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(1, 1), matWhite(), m.trees.length * BLOBS);
+  let leafN = 0;
   m.trees.forEach((t, i) => {
-    tmpV.set(t.x, 1.3 * t.s, t.z); tmpS.set(t.s, t.s, t.s);
-    tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
+    const s = t.s;
+    tmpQ.setFromAxisAngle(UP, i * 1.7);
+    tmpV.set(t.x, 1.55 * s, t.z);
+    tmpS.set(s, s, s);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
     treesTrunk.setMatrixAt(i, tmpMat);
-    tmpV.set(t.x, 3.4 * t.s, t.z);
-    tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
-    treesLeaf.setMatrixAt(i, tmpMat);
+    const crown = 3.3 * s;
+    for (let b = 0; b < BLOBS; b++) {
+      const ang = i * 1.7 + (b / BLOBS) * Math.PI * 2;
+      const rad = (b === 0 ? 0 : 0.52 + 0.22 * ((i + b) % 3)) * s;
+      const r = (b === 0 ? 1.5 : 1.0 + 0.22 * ((i * 3 + b) % 4)) * s;
+      const y = crown + (b === 0 ? 0.5 : (b % 2 ? -0.2 : 0.3)) * s;
+      tmpQ.setFromAxisAngle(UP, ang * 1.9);
+      tmpV.set(t.x + Math.cos(ang) * rad, y, t.z + Math.sin(ang) * rad);
+      tmpS.set(r, r * 0.84, r);
+      tmpMat.compose(tmpV, tmpQ, tmpS);
+      treesLeaf.setMatrixAt(leafN, tmpMat);
+      treesLeaf.setColorAt(leafN, col.setHex(LEAF_COLS[(i + b) % LEAF_COLS.length]));
+      leafN++;
+    }
   });
+  treesLeaf.count = leafN;
   treesTrunk.instanceMatrix.needsUpdate = true;
   treesLeaf.instanceMatrix.needsUpdate = true;
+  if (treesLeaf.instanceColor) treesLeaf.instanceColor.needsUpdate = true;
   treesTrunk.castShadow = true; treesLeaf.castShadow = true;
   scene.add(treesTrunk, treesLeaf);
 
