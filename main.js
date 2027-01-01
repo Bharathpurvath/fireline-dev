@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=58';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=58';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=58';
-import { GLTFLoader } from './GLTFLoader.js?v=58';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=58';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=58';
+import * as THREE from './three.module.min.js?v=59';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=59';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=59';
+import { GLTFLoader } from './GLTFLoader.js?v=59';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=59';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=59';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -225,7 +225,8 @@ const col = new THREE.Color();
 
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
 let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
-var horizonMesh = null;   // the distant treeline; follows the camera so it stays distant
+var horizonMesh;   // the distant treeline; follows the camera so it stays distant. No initialiser:
+// this statement runs after buildHorizon() has already assigned it, and `= null` would wipe it.
 const lootByKind = {};   // kind -> { mesh, cap }
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
