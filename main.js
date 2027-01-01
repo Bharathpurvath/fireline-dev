@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=51';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=51';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=51';
-import { GLTFLoader } from './GLTFLoader.js?v=51';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=51';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=51';
+import * as THREE from './three.module.min.js?v=52';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=52';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=52';
+import { GLTFLoader } from './GLTFLoader.js?v=52';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=52';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=52';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -422,7 +422,7 @@ function buildProps(m) {
   const bars = [], pals = [], cras = [];
   for (const o of m.obstacles) {
     if (o.kind !== 'building' && o.kind !== 'container' && o.kind !== 'stall') continue;
-    const n = 1 + Math.floor(rndC() * 3);
+    const n = 2 + Math.floor(rndC() * 3);
     for (let i = 0; i < n; i++) {
       const side = Math.floor(rndC() * 4);
       const alongX = side < 2;
@@ -438,8 +438,8 @@ function buildProps(m) {
     }
   }
   const BARREL_COLS = [0x8a5a3c, 0x4a6b7a, 0x6b7a4a, 0x8a8a86];
-  const barrelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.92, 10);
-  barrelGeo.translate(0, 0.46, 0);
+  const barrelGeo = new THREE.CylinderGeometry(0.42, 0.42, 1.05, 10);
+  barrelGeo.translate(0, 0.525, 0);
   clutterBar = new THREE.InstancedMesh(barrelGeo, matWhite(), Math.max(1, bars.length));
   bars.forEach((b, i) => {
     tmpQ.setFromAxisAngle(UP, b.rot);
@@ -486,13 +486,14 @@ function buildProps(m) {
   // grass tufts: two crossed blades per instance; a tuft inside a building is fully enclosed,
   // so no collision test is needed
   const rndT = mulberry32(4242);
-  const TUFT_N = 900;
+  const TUFT_N = 1400;
   const tuftGeo = mergeGeometries([
-    new THREE.PlaneGeometry(0.52, 0.5).translate(0, 0.25, 0),
-    new THREE.PlaneGeometry(0.52, 0.5).rotateY(Math.PI / 2).translate(0, 0.25, 0),
-  ], false) || new THREE.PlaneGeometry(0.52, 0.5).translate(0, 0.25, 0);
-  tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), TUFT_N);
-  const TUFT_COLS = [0x74804a, 0x67763f, 0x83914f, 0x5d6b39];
+    new THREE.PlaneGeometry(0.38, 0.44).translate(0, 0.22, 0),
+    new THREE.PlaneGeometry(0.38, 0.44).rotateY(Math.PI / 2).translate(0, 0.22, 0),
+    new THREE.PlaneGeometry(0.38, 0.44).rotateY(Math.PI / 4).translate(0, 0.22, 0),
+  ], false) || new THREE.PlaneGeometry(0.38, 0.44).translate(0, 0.22, 0);
+  tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a3218, side: THREE.DoubleSide }), TUFT_N);
+  const TUFT_COLS = [0x93a065, 0x9fae6e, 0x869357, 0xa8b477];
   for (let i = 0; i < TUFT_N; i++) {
     const x = -HALF + 20 + rndT() * (WORLD - 40);
     const z = -HALF + 20 + rndT() * (WORLD - 40);
