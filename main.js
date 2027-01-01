@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=30';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=30';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=30';
-import { GLTFLoader } from './GLTFLoader.js?v=30';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=30';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=30';
+import * as THREE from './three.module.min.js?v=31';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=31';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=31';
+import { GLTFLoader } from './GLTFLoader.js?v=31';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=31';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=31';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -55,7 +55,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x8a8a72, 2.2));
+scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x8a8a72, 3.2));
 const sun = new THREE.DirectionalLight(0xffe8c8, 2.0);
 sun.position.set(70, 120, 40);
 sun.castShadow = true;
@@ -154,7 +154,7 @@ const MAX_TRACERS = 220;
 
 // solid palette: lightened so a face in shade still reads near sRGB 115-125
 const PALETTE = {
-  building: 0xe2dbcc, container: 0xeb9554, rock: 0x9b998f,
+  building: 0xe2dbcc, container: 0xe0ac7a, rock: 0x9b998f,
   temple: 0xe0d6c1, pillar: 0xd2c7b0, stall: 0xcc9a64, bund: 0x6f7554,
   tank: 0xc7ccc3, ramp: 0xaea696, fallback: 0xcfc9bc,
 };
