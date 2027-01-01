@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>FIRELINE - 3D battle royale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0d1117" />
+<meta name="description" content="FIRELINE - a small 3D battle royale you can play in the browser. 15 players, shrinking zone, loot, bots that hunt." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Cpath d='M8 22 16 8l8 14z' fill='%23ff6b3d'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --ink: #eef3f8;
+    --dim: #9fb0c0;
+    --hot: #ff6b3d;
+    --good: #3ddc84;
+    --bad: #ff4d6d;
+    --pad: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0d1117;
+    color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; touch-action: none; overscroll-behavior: none;
+  }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  .hud > * { pointer-events: none; }
+
+  #topbar { position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 12px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .chip { background: rgba(8, 12, 18, .62); border: 1px solid rgba(255,255,255,.12); border-radius: 8px; padding: 6px 10px; backdrop-filter: blur(6px); }
+  #alive { color: #fff; font-weight: 700; }
+  #zonechip { color: #ffd0a8; }
+  #zonechip.closing { color: #ff9d9d; }
+  #kills { color: #ffd166; font-weight: 700; }
+
+  #mapwrap { position: absolute; left: 12px; top: calc(52px + env(safe-area-inset-top, 0px)); }
+  #minimap { width: 106px; height: 106px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: rgba(8,12,18,.55); display: block; }
+  #areaname { margin-top: 5px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: #cfdbe6; background: rgba(8,12,18,.55); border-radius: 6px; padding: 3px 6px; display: inline-block; }
+  body.touch #mapwrap { top: calc(50px + env(safe-area-inset-top, 0px)); }
+  body.touch #minimap { width: 88px; height: 88px; }
+  #feed { position: absolute; right: 12px; top: calc(48px + env(safe-area-inset-top, 0px)); width: min(58vw, 320px); display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .feedline { font-size: 12px; background: rgba(8,12,18,.55); border-radius: 6px; padding: 4px 8px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feedline.good { color: #b7f7c9; }
+  .feedline.bad { color: #ffb3bd; }
+
+  #vitals { position: absolute; left: 12px; bottom: calc(16px + var(--pad)); width: min(46vw, 260px); }
+  .bar { height: 12px; border-radius: 6px; background: rgba(8,12,18,.7); border: 1px solid rgba(255,255,255,.14); overflow: hidden; margin-bottom: 5px; }
+  .bar > i { display: block; height: 100%; width: 100%; transition: width .12s linear; }
+  #hpfill { background: linear-gradient(90deg, #3ddc84, #8cf0b5); }
+  #apfill { background: linear-gradient(90deg, #4aa8ff, #9ccdff); }
+  #hpnum { font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+
+  #weapon { position: absolute; right: 12px; bottom: calc(16px + var(--pad)); text-align: right; }
+  #wname { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+  #wammo { font-size: 22px; font-weight: 700; letter-spacing: .04em; }
+  #wammo small { font-size: 13px; color: var(--dim); font-weight: 500; }
+
+  #hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(96px + var(--pad)); font-size: 12px; color: var(--dim); text-align: center; opacity: .9; }
+  #hint.touch { bottom: calc(132px + var(--pad)); }
+
+  #vignette { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .18s ease; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(190,20,45,.55) 100%); }
+  #hitmark { position: fixed; left: 50%; top: 50%; z-index: 6; pointer-events: none; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; }
+  #hitmark:before, #hitmark:after { content: ""; position: absolute; background: #fff; }
+  #hitmark:before { left: 12px; top: 0; width: 2px; height: 26px; }
+  #hitmark:after { top: 12px; left: 0; height: 2px; width: 26px; }
+  #hitmark.on { opacity: .85; }
+
+  .screen { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 14px;
+    background: radial-gradient(circle at 50% 30%, #1b2634 0%, #0b0f14 70%); }
+  .screen.hidden { display: none; }
+  h1 { margin: 0; font-size: clamp(34px, 11vw, 64px); letter-spacing: .18em; font-weight: 800; }
+  h1 span { color: var(--hot); }
+  .sub { color: var(--dim); font-size: 14px; max-width: 460px; line-height: 1.5; margin: 0; }
+  .btn { pointer-events: auto; border: 0; cursor: pointer; background: var(--hot); color: #14100e; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+    font-size: 16px; padding: 15px 34px; border-radius: 12px; box-shadow: 0 10px 26px rgba(255,107,61,.32); touch-action: manipulation; }
+  .btn:active { transform: translateY(1px); }
+  .keys { color: var(--dim); font-size: 12px; line-height: 1.7; }
+  .keys b { color: #cfdbe6; font-weight: 600; }
+  #endtitle { font-size: clamp(28px, 9vw, 52px); letter-spacing: .12em; margin: 0; font-weight: 800; }
+  #endtitle.win { color: var(--good); }
+  #endtitle.lose { color: var(--bad); }
+  #endstats { color: var(--dim); font-size: 15px; line-height: 1.8; }
+  #endstats b { color: var(--ink); }
+  body.touch #vitals { left: 12px; transform: none; width: 44vw; bottom: calc(14px + var(--pad)); }
+  body.touch #weapon { top: auto; left: 12px; right: auto; bottom: calc(74px + var(--pad)); text-align: left; }
+  body.touch #wammo { font-size: 18px; }
+  body.touch #hint { bottom: calc(120px + var(--pad)); font-size: 11px; width: 62vw; left: 12px; transform: none; text-align: left; }
+  body.touch #feed { top: calc(52px + env(safe-area-inset-top, 0px)); width: 60vw; }
+  .profile { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
+  #whoami { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+  .ghost { pointer-events: auto; cursor: pointer; background: transparent; color: #cfdbe6; border: 1px solid rgba(255,255,255,.22);
+    border-radius: 9px; padding: 8px 14px; font-size: 12px; letter-spacing: .06em; touch-action: manipulation; }
+  .ghost:active { background: rgba(255,255,255,.08); }
+  .note { color: #ffcf9a; font-size: 12px; max-width: 380px; line-height: 1.5; }
+  .note.hidden { display: none; }
+  #careerstats { color: var(--dim); font-size: 13px; letter-spacing: .04em; }
+  #careerstats b { color: #cfdbe6; }
+  #loading { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; background: #0b0f14; color: var(--dim); font-size: 13px; letter-spacing: .14em; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud">
+  <div id="topbar">
+    <div class="chip">Alive <span id="alive">15</span></div>
+    <div class="chip" id="zonechip">Zone holds</div>
+    <div class="chip">Kills <span id="kills">0</span></div>
+  </div>
+  <div id="mapwrap">
+    <canvas id="minimap" width="132" height="132"></canvas>
+    <div id="areaname">Open ground</div>
+  </div>
+  <div id="feed"></div>
+  <div id="vitals">
+    <div class="bar"><i id="hpfill"></i></div>
+    <div class="bar"><i id="apfill" style="width:0%"></i></div>
+    <div id="hpnum">100 HP · 0 armour</div>
+  </div>
+  <div id="weapon">
+    <div id="wname">Pistol</div>
+    <div id="wammo">12 <small>/ 24</small></div>
+  </div>
+  <div id="hint" class="touch">Drag to look · stick to move · hold FIRE</div>
+</div>
+<div id="vignette"></div>
+<div id="hitmark"></div>
+
+<div class="screen" id="start">
+  <h1>FIRE<span>LINE</span></h1>
+  <p class="sub">A pocket battle royale. 15 players drop, the zone closes, one walks out.<br>Loot a weapon, keep moving, stay inside the ring.</p>
+  <button class="btn" id="playbtn">Play</button>
+  <div class="profile">
+    <span id="whoami">Guest</span>
+    <button id="googlebtn" class="ghost">Sign in with Google</button>
+  </div>
+  <div class="note hidden" id="authnote"></div>
+  <div class="keys" id="keyhint"></div>
+</div>
+
+<div class="screen hidden" id="end">
+  <h1 id="endtitle">BOOYAH!</h1>
+  <div id="endstats"></div>
+  <div id="careerstats"></div>
+  <button class="btn" id="againbtn">Play again</button>
+</div>
+
+<div id="loading">Loading</div>
+
+<!-- bump ?v= on every deploy: GitHub Pages caches modules for 10 minutes -->
+<script type="module" src="./main.js?v=25"></script>
+</body>
+</html>
