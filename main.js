@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=49';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=49';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=49';
-import { GLTFLoader } from './GLTFLoader.js?v=49';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=49';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=49';
+import * as THREE from './three.module.min.js?v=50';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=50';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=50';
+import { GLTFLoader } from './GLTFLoader.js?v=50';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=50';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=50';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -93,6 +93,35 @@ const skyDome = new THREE.Mesh(
 );
 skyDome.renderOrder = -1;
 scene.add(skyDome);
+
+// distant treeline: a low ring of jagged silhouettes just inside the fog, so the horizon is a
+// soft edge rather than a flat line where the ground meets the sky
+function buildHorizon() {
+  const R = 178, N = 132, rnd = mulberry32(90210);
+  const H = [];
+  for (let i = 0; i <= N; i++) {
+    const a = (i % N) / N * Math.PI * 2;
+    const h = 7 + 6 * Math.sin(a * 3.1) + 4 * Math.sin(a * 7.7 + 1.3) + rnd() * 3.2;
+    H.push(Math.max(3.5, h));
+  }
+  const pos = [], idx = [];
+  for (let i = 0; i < N; i++) {
+    const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
+    const x0 = Math.cos(a0) * R, z0 = Math.sin(a0) * R;
+    const x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R;
+    const b = pos.length / 3;
+    pos.push(x0, -1, z0, x1, -1, z1, x1, H[i + 1], z1, x0, H[i], z0);
+    idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  horizonRing = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4e6b52, side: THREE.DoubleSide }));
+  horizonRing.frustumCulled = false;
+  scene.add(horizonRing);
+}
+buildHorizon();
 
 // draw a radial blob wrapped across the tile edges, so the repeated tile has no seam
 function wrapBlob(g, S, x, y, r, c0, c1) {
@@ -193,6 +222,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
+let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null, horizonRing = null;
 const lootByKind = {};   // kind -> { mesh, cap }
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
@@ -384,6 +414,98 @@ function buildProps(m) {
   rockMesh.instanceMatrix.needsUpdate = true;
   rockMesh.castShadow = true;
   scene.add(rockMesh);
+
+  // clutter: barrels, pallets and crates against walls, plus grass tufts on the ground.
+  // All instanced, none of it collides, and it uses its own PRNG so the seeded world layout
+  // downstream of this point is unchanged.
+  const rndC = mulberry32(7777);
+  const bars = [], pals = [], cras = [];
+  for (const o of m.obstacles) {
+    if (o.kind !== 'building' && o.kind !== 'container' && o.kind !== 'stall') continue;
+    const n = 1 + Math.floor(rndC() * 3);
+    for (let i = 0; i < n; i++) {
+      const side = Math.floor(rndC() * 4);
+      const alongX = side < 2;
+      const span = alongX ? o.w : o.d;
+      const off = (alongX ? o.d : o.w) / 2 + 0.55 + rndC() * 0.9;
+      const t = (rndC() - 0.5) * span * 0.8;
+      const x = o.x + (alongX ? t : (side === 2 ? -off : off));
+      const z = o.z + (alongX ? (side === 0 ? -off : off) : t);
+      const pick = rndC();
+      if (pick < 0.42) bars.push({ x, z, rot: rndC() * 6.28 });
+      else if (pick < 0.74) pals.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2 });
+      else cras.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2, s: 0.75 + rndC() * 0.5 });
+    }
+  }
+  const BARREL_COLS = [0x8a5a3c, 0x4a6b7a, 0x6b7a4a, 0x8a8a86];
+  const barrelGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.92, 10);
+  barrelGeo.translate(0, 0.46, 0);
+  clutterBar = new THREE.InstancedMesh(barrelGeo, matWhite(), Math.max(1, bars.length));
+  bars.forEach((b, i) => {
+    tmpQ.setFromAxisAngle(UP, b.rot);
+    tmpV.set(b.x, 0, b.z); tmpS.set(1, 1, 1);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    clutterBar.setMatrixAt(i, tmpMat);
+    clutterBar.setColorAt(i, col.setHex(BARREL_COLS[i % BARREL_COLS.length]));
+  });
+  clutterBar.count = bars.length;
+  clutterBar.instanceMatrix.needsUpdate = true;
+  if (clutterBar.instanceColor) clutterBar.instanceColor.needsUpdate = true;
+  clutterBar.castShadow = true;
+  scene.add(clutterBar);
+
+  const palGeo = mergeGeometries([
+    new THREE.BoxGeometry(1.15, 0.13, 0.95).translate(0, 0.115, 0),
+    new THREE.BoxGeometry(1.15, 0.05, 0.14).translate(0, 0.025, 0),
+  ], false) || new THREE.BoxGeometry(1.15, 0.16, 0.95).translate(0, 0.08, 0);
+  clutterPal = new THREE.InstancedMesh(palGeo, new THREE.MeshLambertMaterial({ color: 0x9a7f56 }), Math.max(1, pals.length));
+  pals.forEach((b, i) => {
+    tmpQ.setFromAxisAngle(UP, b.rot);
+    tmpV.set(b.x, 0, b.z); tmpS.set(1, 1, 1);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    clutterPal.setMatrixAt(i, tmpMat);
+  });
+  clutterPal.count = pals.length;
+  clutterPal.instanceMatrix.needsUpdate = true;
+  clutterPal.castShadow = true;
+  scene.add(clutterPal);
+
+  const crateClutterGeo = new THREE.BoxGeometry(0.72, 0.72, 0.72).translate(0, 0.36, 0);
+  clutterCrate = new THREE.InstancedMesh(crateClutterGeo, new THREE.MeshLambertMaterial({ color: 0x8a7a5c }), Math.max(1, cras.length));
+  cras.forEach((b, i) => {
+    tmpQ.setFromAxisAngle(UP, b.rot);
+    tmpV.set(b.x, 0, b.z); tmpS.set(b.s, b.s, b.s);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    clutterCrate.setMatrixAt(i, tmpMat);
+  });
+  clutterCrate.count = cras.length;
+  clutterCrate.instanceMatrix.needsUpdate = true;
+  clutterCrate.castShadow = true;
+  scene.add(clutterCrate);
+
+  // grass tufts: two crossed blades per instance; a tuft inside a building is fully enclosed,
+  // so no collision test is needed
+  const rndT = mulberry32(4242);
+  const TUFT_N = 900;
+  const tuftGeo = mergeGeometries([
+    new THREE.PlaneGeometry(0.52, 0.5).translate(0, 0.25, 0),
+    new THREE.PlaneGeometry(0.52, 0.5).rotateY(Math.PI / 2).translate(0, 0.25, 0),
+  ], false) || new THREE.PlaneGeometry(0.52, 0.5).translate(0, 0.25, 0);
+  tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), TUFT_N);
+  const TUFT_COLS = [0x74804a, 0x67763f, 0x83914f, 0x5d6b39];
+  for (let i = 0; i < TUFT_N; i++) {
+    const x = -HALF + 20 + rndT() * (WORLD - 40);
+    const z = -HALF + 20 + rndT() * (WORLD - 40);
+    const sc = 0.7 + rndT() * 0.8;
+    tmpQ.setFromAxisAngle(UP, rndT() * 6.28);
+    tmpV.set(x, 0, z); tmpS.set(sc, sc * (0.8 + rndT() * 0.5), sc);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    tuftMesh.setMatrixAt(i, tmpMat);
+    tuftMesh.setColorAt(i, col.setHex(TUFT_COLS[i % TUFT_COLS.length]));
+  }
+  tuftMesh.instanceMatrix.needsUpdate = true;
+  if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
+  scene.add(tuftMesh);
 
   // loot: a recognisable shape per pickup instead of one cube for everything
   const boxAt = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
@@ -792,7 +914,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, facadeWin, facadeDoor, facadeSign, ...Object.values(lootByKind).map((k) => k.mesh)]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, facadeWin, facadeDoor, facadeSign, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
