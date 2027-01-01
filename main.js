@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=34';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=34';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=34';
-import { GLTFLoader } from './GLTFLoader.js?v=34';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=34';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=34';
+import * as THREE from './three.module.min.js?v=35';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=35';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=35';
+import { GLTFLoader } from './GLTFLoader.js?v=35';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=35';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=35';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -101,7 +101,7 @@ function groundTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#5d6a44';
+  g.fillStyle = '#66744a';
   g.fillRect(0, 0, S, S);
   // soft dirt patches
   for (let i = 0; i < 60; i++) {
@@ -171,7 +171,7 @@ scene.add(ground);
 const groundOverlay = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD * 3, WORLD * 3),
   new THREE.MeshLambertMaterial({
-    map: groundOverlayTexture(), transparent: true, depthWrite: false, opacity: 0.75,
+    map: groundOverlayTexture(), transparent: true, depthWrite: false, opacity: 0.55,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   })
 );
