@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=59';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=59';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=59';
-import { GLTFLoader } from './GLTFLoader.js?v=59';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=59';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=59';
+import * as THREE from './three.module.min.js?v=60';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=60';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=60';
+import { GLTFLoader } from './GLTFLoader.js?v=60';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=60';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=60';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -244,28 +244,29 @@ const PALETTE = {
 
 
 // facade detail: windows, doors and a sign strip, all instanced (one draw call each)
-let facadeWin = null, facadeDoor = null, facadeSign = null;
+let facadeWin = null, facadeDoor = null, facadeSign = null, capMesh = null;
 const SIGN_COLORS = [0xb4553f, 0x3f6b8a, 0x8a6b3f, 0x5a7a4a, 0x8a4a6a];
 
 function buildFacades(m) {
   const wins = [], doors = [], signs = [];
   for (const o of m.obstacles) {
-    if (o.kind !== 'building') continue;
-    if (o.h < 3.4 || o.w < 3 || o.d < 3) continue;
+    if (o.kind === 'rock' || o.kind === 'bund') continue;
+    if (o.h < 2.4 || o.w < 2.4 || o.d < 2.4) continue;
     const faces = [
       { n: [0, -1], width: o.w }, { n: [0, 1], width: o.w },
       { n: [-1, 0], width: o.d }, { n: [1, 0], width: o.d },
     ];
     for (const f of faces) {
       const alongX = f.n[0] === 0;
-      const usable = f.width - 2.2;
-      if (usable < 1.6) continue;
+      const usable = f.width - 1.9;
+      if (usable < 1.1) continue;
       const cols = Math.max(1, Math.round(usable / 3.2));
       const step = usable / cols;
       const ox = alongX ? 0 : f.n[0] * (o.w / 2 + 0.05);
       const oz = alongX ? f.n[1] * (o.d / 2 + 0.05) : 0;
+      const firstY = o.h < 4.4 ? Math.max(1.05, o.h * 0.42) : 2.0;
       for (let fi = 0; fi < 4; fi++) {
-        const y = 2.0 + fi * 2.4;
+        const y = firstY + fi * 2.4;
         if (y + 0.6 > o.h - 0.3) break;
         for (let ci = 0; ci < cols; ci++) {
           const t = -f.width / 2 + 1.1 + step * (ci + 0.5);
@@ -276,7 +277,7 @@ function buildFacades(m) {
         }
       }
       // door and sign only on the shaded faces, which is where the player usually looks
-      if (f.n[0] === -1 || f.n[1] === -1) {
+      if ((f.n[0] === -1 || f.n[1] === -1) && o.h >= 3.0 && f.width >= 3.0) {
         doors.push({ x: o.x + (alongX ? 0 : ox * 1.004), y: 1.15, z: o.z + (alongX ? oz * 1.004 : 0), nx: f.n[0], nz: f.n[1] });
         signs.push({
           x: o.x + (alongX ? 0 : ox * 1.01), y: 2.85, z: o.z + (alongX ? oz * 1.01 : 0),
@@ -308,6 +309,23 @@ function buildFacades(m) {
     mesh.receiveShadow = true;
     scene.add(mesh);
   };
+
+  // parapet: a thin darker coping on top of every boxy structure, so a bare box still has an edge
+  const caps = m.obstacles.filter((o) => o.kind !== 'rock' && o.kind !== 'bund' && o.h >= 2);
+  if (caps.length) {
+    capMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x8d877b }), caps.length);
+    caps.forEach((o, i) => {
+      tmpQ.identity();
+      tmpV.set(o.x, o.h + 0.09, o.z);
+      tmpS.set(o.w + 0.22, 0.18, o.d + 0.22);
+      tmpMat.compose(tmpV, tmpQ, tmpS);
+      capMesh.setMatrixAt(i, tmpMat);
+    });
+    capMesh.instanceMatrix.needsUpdate = true;
+    capMesh.castShadow = true;
+    capMesh.receiveShadow = true;
+    scene.add(capMesh);
+  }
 
   if (wins.length) {
     facadeWin = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 1.15), matWhite(), wins.length);
@@ -940,7 +958,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, facadeWin, facadeDoor, facadeSign, ...Object.values(lootByKind).map((k) => k.mesh)]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
