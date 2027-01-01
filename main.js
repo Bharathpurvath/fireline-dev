@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=26';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=26';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=26';
-import { GLTFLoader } from './GLTFLoader.js?v=26';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=26';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=26';
+import * as THREE from './three.module.min.js?v=28';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=28';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=28';
+import { GLTFLoader } from './GLTFLoader.js?v=28';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=28';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=28';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -42,7 +42,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
@@ -55,8 +55,8 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x3a422c, 0.65));
-const sun = new THREE.DirectionalLight(0xffe8c8, 2.4);
+scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x4a5238, 1.0));
+const sun = new THREE.DirectionalLight(0xffe8c8, 2.0);
 sun.position.set(70, 120, 40);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
@@ -175,7 +175,7 @@ function buildProps(m) {
   scene.add(obstaclesMesh);
 
   // a dark plinth at the base of every solid: cheap contact grounding
-  plinthMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x6b675f }), m.obstacles.length);
+  plinthMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x8c887e }), m.obstacles.length);
   m.obstacles.forEach((o, i) => {
     tmpV.set(o.x, 0.22, o.z);
     tmpS.set(o.w * 1.05, 0.44, o.d * 1.05);
