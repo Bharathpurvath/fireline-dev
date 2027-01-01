@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=43';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=43';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=43';
-import { GLTFLoader } from './GLTFLoader.js?v=43';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=43';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=43';
+import * as THREE from './three.module.min.js?v=44';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=44';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=44';
+import { GLTFLoader } from './GLTFLoader.js?v=44';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=44';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=44';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -455,9 +455,11 @@ function recolourTexture(src, mode) {
     const r = d[i], gg = d[i + 1], b = d[i + 2];
     if (mode === 'warm') {
       if (b < r - 6) continue;                 // already warm, leave it
-      d[i] = cl(r * 0.92 + 78);
-      d[i + 1] = cl(gg * 0.86 + 26);
-      d[i + 2] = cl(b * 0.46);
+      // lighter than the first pass: at 34m the enemy was found by colour only,
+      // so the texture itself has to carry brightness as well as hue
+      d[i] = cl(r * 0.98 + 88);
+      d[i + 1] = cl(gg * 0.94 + 38);
+      d[i + 2] = cl(b * 0.50 + 6);
     } else {
       if (r < b + 6) continue;                 // already cool, leave it
       d[i] = cl(r * 0.34);
