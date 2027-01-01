@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=55';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=55';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=55';
-import { GLTFLoader } from './GLTFLoader.js?v=55';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=55';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=55';
+import * as THREE from './three.module.min.js?v=56';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=56';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=56';
+import { GLTFLoader } from './GLTFLoader.js?v=56';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=56';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=56';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -591,14 +591,14 @@ function buildProps(m) {
   const wallTex = new THREE.CanvasTexture(wallCanvas);
   zoneWall = new THREE.Mesh(
     new THREE.CylinderGeometry(1, 1, 1, 72, 1, true),
-    new THREE.MeshBasicMaterial({ map: wallTex, color: 0xffffff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, fog: false })
+    new THREE.MeshBasicMaterial({ map: wallTex, color: 0xffffff, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false, fog: false })
   );
   zoneWall.frustumCulled = false;
   scene.add(zoneWall);
 
   zoneRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.985, 1, 96),
-    new THREE.MeshBasicMaterial({ color: 0xff5577, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, fog: false })
+    new THREE.RingGeometry(0.994, 1, 96),
+    new THREE.MeshBasicMaterial({ color: 0xff8fa3, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, fog: false })
   );
   zoneRing.rotation.x = -Math.PI / 2;
   zoneRing.frustumCulled = false;
@@ -626,8 +626,18 @@ function buildProps(m) {
 }
 
 // ---------------------------------------------------------------- characters
-const gunGeo = new THREE.BoxGeometry(0.16, 0.16, 0.95);
-const gunMat = new THREE.MeshLambertMaterial({ color: 0x24282e });
+// held gun: a receiver, barrel, magazine, stock and grip instead of one black block
+const gunGeo = (() => {
+  const b = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  return mergeGeometries([
+    b(0.10, 0.13, 0.55, 0, 0, 0.05),
+    b(0.05, 0.05, 0.42, 0, 0.02, 0.50),
+    b(0.07, 0.16, 0.12, 0, -0.13, -0.02),
+    b(0.06, 0.10, 0.22, 0, -0.02, -0.30),
+    b(0.04, 0.09, 0.06, 0, -0.10, 0.16),
+  ], false) || new THREE.BoxGeometry(0.16, 0.16, 0.95);
+})();
+const gunMat = new THREE.MeshLambertMaterial({ color: 0x3a4048 });
 
 
 // Recolour a copy of the character atlas by remapping channels, not hue: the armour and
