@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=37';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=37';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=37';
-import { GLTFLoader } from './GLTFLoader.js?v=37';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=37';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=37';
+import * as THREE from './three.module.min.js?v=38';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=38';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=38';
+import { GLTFLoader } from './GLTFLoader.js?v=38';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=38';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=38';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -456,9 +456,16 @@ function buildChars(m) {
     });
     const body = mergeBody(root);
     if (body) {
-      // enemies wear a warm, bright tint: complementary to the green ground and clearly lighter than it
-      const tint = e.isPlayer ? 0xffffff : [0xffa15c, 0xff8a4c, 0xf59a6e, 0xffb877][e.id % 4];
+      // enemies: warm tint plus a small self-lit lift, so scene lighting cannot crush them to a
+      // dark smudge at range and the helmet (top of the silhouette) stays warm too.
+      // the player goes cool, so warm always means enemy.
+      const enemy = !e.isPlayer;
+      const tint = enemy ? [0xffa15c, 0xff8a4c, 0xf59a6e, 0xffb877][e.id % 4] : 0xd6e4ff;
       body.material.color.setHex(tint);
+      if (body.material.emissive) {
+        body.material.emissive.setHex(enemy ? 0x3a1e0c : 0x101822);
+        body.material.emissiveIntensity = enemy ? 0.55 : 0.25;
+      }
     }
     const mixer = new THREE.AnimationMixer(root);
     const actions = {};
