@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=61';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=61';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=61';
-import { GLTFLoader } from './GLTFLoader.js?v=61';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=61';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=61';
+import * as THREE from './three.module.min.js?v=62';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=62';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=62';
+import { GLTFLoader } from './GLTFLoader.js?v=62';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=62';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=62';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -101,7 +101,7 @@ function buildHorizon() {
   const H = [];
   for (let i = 0; i <= N; i++) {
     const a = (i % N) / N * Math.PI * 2;
-    const h = 7 + 6 * Math.sin(a * 3.1) + 4 * Math.sin(a * 7.7 + 1.3) + rnd() * 3.2;
+    const h = 6 + 5 * Math.sin(a * 3.1) + 3.4 * Math.sin(a * 7.7 + 1.3) + 2.6 * Math.sin(a * 23.0 + 0.7) + rnd() * 5.5;
     H.push(Math.max(3.5, h));
   }
   const pos = [], idx = [];
@@ -399,7 +399,7 @@ function buildProps(m) {
   // trees: a tapered bark trunk plus a cluster of faceted foliage blobs, so the crown
   // reads as leaves rather than as a single cone. All instanced: two draw calls.
   const BLOBS = 5;
-  const LEAF_COLS = [0x3d5c33, 0x47693a, 0x35502c, 0x516f3c];
+  const LEAF_COLS = [0x4a6b3c, 0x557844, 0x426036, 0x628a4a];
   treesTrunk = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.14, 0.28, 3.3, 6),
     new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
@@ -418,7 +418,7 @@ function buildProps(m) {
     for (let b = 0; b < BLOBS; b++) {
       const ang = i * 1.7 + (b / BLOBS) * Math.PI * 2;
       const rad = (b === 0 ? 0 : 0.52 + 0.22 * ((i + b) % 3)) * s;
-      const r = (b === 0 ? 1.38 : 0.92 + 0.2 * ((i * 3 + b) % 4)) * s;
+      const r = (b === 0 ? 1.38 : 0.80 + 0.34 * ((i * 3 + b) % 4)) * s;
       const y = crown + (b === 0 ? 0.5 : (b % 2 ? -0.2 : 0.3)) * s;
       tmpQ.setFromAxisAngle(UP, ang * 1.9);
       tmpV.set(t.x + Math.cos(ang) * rad, y, t.z + Math.sin(ang) * rad);
@@ -486,8 +486,11 @@ function buildProps(m) {
     }
   }
   const BARREL_COLS = [0x8a5a3c, 0x4a6b7a, 0x6b7a4a, 0x8a8a86];
-  const barrelGeo = new THREE.CylinderGeometry(0.42, 0.42, 1.05, 10);
-  barrelGeo.translate(0, 0.525, 0);
+  const hoop = (y) => { const g = new THREE.CylinderGeometry(0.445, 0.445, 0.07, 10); g.translate(0, y, 0); return g; };
+  const barrelGeo = mergeGeometries([
+    new THREE.CylinderGeometry(0.42, 0.42, 1.05, 10).translate(0, 0.525, 0),
+    hoop(0.26), hoop(0.79),
+  ], false) || new THREE.CylinderGeometry(0.42, 0.42, 1.05, 10).translate(0, 0.525, 0);
   clutterBar = new THREE.InstancedMesh(barrelGeo, matWhite(), Math.max(1, bars.length));
   bars.forEach((b, i) => {
     tmpQ.setFromAxisAngle(UP, b.rot);
@@ -518,7 +521,14 @@ function buildProps(m) {
   clutterPal.castShadow = true;
   scene.add(clutterPal);
 
-  const crateClutterGeo = new THREE.BoxGeometry(0.72, 0.72, 0.72).translate(0, 0.36, 0);
+  const slat = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  const crateClutterGeo = mergeGeometries([
+    new THREE.BoxGeometry(0.72, 0.72, 0.72).translate(0, 0.36, 0),
+    slat(0.76, 0.06, 0.76, 0, 0.72, 0),
+    slat(0.76, 0.06, 0.76, 0, 0.06, 0),
+    slat(0.06, 0.76, 0.06, -0.36, 0.36, -0.36), slat(0.06, 0.76, 0.06, 0.36, 0.36, -0.36),
+    slat(0.06, 0.76, 0.06, -0.36, 0.36, 0.36), slat(0.06, 0.76, 0.06, 0.36, 0.36, 0.36),
+  ], false) || new THREE.BoxGeometry(0.72, 0.72, 0.72).translate(0, 0.36, 0);
   clutterCrate = new THREE.InstancedMesh(crateClutterGeo, new THREE.MeshLambertMaterial({ color: 0x8a7a5c }), Math.max(1, cras.length));
   cras.forEach((b, i) => {
     tmpQ.setFromAxisAngle(UP, b.rot);
@@ -550,16 +560,25 @@ function buildProps(m) {
   ], false) || new THREE.ConeGeometry(0.05, 0.36, 3).translate(0, 0.18, 0);
   tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), TUFT_N);
   const TUFT_COLS = [0x74823f, 0x7f8e48, 0x6b783a, 0x889550];
-  for (let i = 0; i < TUFT_N; i++) {
-    const x = -HALF + 20 + rndT() * (WORLD - 40);
-    const z = -HALF + 20 + rndT() * (WORLD - 40);
-    const sc = 0.7 + rndT() * 0.8;
-    tmpQ.setFromAxisAngle(UP, rndT() * 6.28);
-    tmpV.set(x, 0, z); tmpS.set(sc, sc * (0.8 + rndT() * 0.5), sc);
-    tmpMat.compose(tmpV, tmpQ, tmpS);
-    tuftMesh.setMatrixAt(i, tmpMat);
-    tuftMesh.setColorAt(i, col.setHex(TUFT_COLS[i % TUFT_COLS.length]));
+  // clumps of 3-5, not evenly scattered single spikes: grass grows in patches
+  let tn = 0;
+  for (let c = 0; c < 460 && tn < TUFT_N; c++) {
+    const cx = -HALF + 20 + rndT() * (WORLD - 40);
+    const cz = -HALF + 20 + rndT() * (WORLD - 40);
+    const n = 3 + Math.floor(rndT() * 3);
+    for (let k = 0; k < n && tn < TUFT_N; k++) {
+      const x = cx + (rndT() - 0.5) * 1.2;
+      const z = cz + (rndT() - 0.5) * 1.2;
+      const sc = 0.62 + rndT() * 0.62;
+      tmpQ.setFromAxisAngle(UP, rndT() * 6.28);
+      tmpV.set(x, 0, z); tmpS.set(sc, sc * (0.8 + rndT() * 0.5), sc);
+      tmpMat.compose(tmpV, tmpQ, tmpS);
+      tuftMesh.setMatrixAt(tn, tmpMat);
+      tuftMesh.setColorAt(tn, col.setHex(TUFT_COLS[tn % TUFT_COLS.length]));
+      tn++;
+    }
   }
+  tuftMesh.count = tn;
   tuftMesh.instanceMatrix.needsUpdate = true;
   if (tuftMesh.instanceColor) tuftMesh.instanceColor.needsUpdate = true;
   scene.add(tuftMesh);
