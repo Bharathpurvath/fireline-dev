@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=47';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=47';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=47';
-import { GLTFLoader } from './GLTFLoader.js?v=47';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=47';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=47';
+import * as THREE from './three.module.min.js?v=48';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=48';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=48';
+import { GLTFLoader } from './GLTFLoader.js?v=48';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=48';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=48';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -402,6 +402,12 @@ function buildProps(m) {
     boxAt(0.14, 0.04, 0.06, 0, 0.15, 0.02),
   ], false) || new THREE.BoxGeometry(0.46, 0.46, 0.46);
   const glooGeo = boxAt(0.42, 0.42, 0.42, 0, 0, 0);
+  const armorGeo = mergeGeometries([
+    boxAt(0.40, 0.34, 0.20, 0, 0, 0),
+    boxAt(0.50, 0.10, 0.22, 0, 0.20, 0),
+    boxAt(0.10, 0.16, 0.10, -0.16, -0.24, 0),
+    boxAt(0.10, 0.16, 0.10, 0.16, -0.24, 0),
+  ], false) || new THREE.BoxGeometry(0.46, 0.46, 0.46);
   const capOf = (kind) => m.loot.filter((it) => it.kind === kind).length + 40;
   const mkLoot = (kind, geo) => {
     const cap = capOf(kind);
@@ -415,6 +421,7 @@ function buildProps(m) {
   lootMesh = mkLoot('weapon', gunGeo);
   mkLoot('ammo', crateGeo);
   mkLoot('medkit', medGeo);
+  mkLoot('armor', armorGeo);
   mkLoot('gloo', glooGeo);
   mkLoot('other', new THREE.BoxGeometry(0.46, 0.46, 0.46));
 
