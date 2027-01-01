@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=42';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=42';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=42';
-import { GLTFLoader } from './GLTFLoader.js?v=42';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=42';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=42';
+import * as THREE from './three.module.min.js?v=43';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=43';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=43';
+import { GLTFLoader } from './GLTFLoader.js?v=43';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=43';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=43';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -437,9 +437,10 @@ const gunGeo = new THREE.BoxGeometry(0.16, 0.16, 0.95);
 const gunMat = new THREE.MeshLambertMaterial({ color: 0x24282e });
 
 
-// hue-shift a copy of the character atlas. Used to separate the two sides by colour
-// family at the texture level, which a colour multiply cannot do on a blue-grey atlas.
-function hueShiftTexture(src, inFrom, hueTo, satBoost) {
+// Recolour a copy of the character atlas by remapping channels, not hue: the armour and
+// helmet are low-saturation blue-grey, so a hue test misses them entirely.
+// mode 'warm' turns cool pixels orange-red; mode 'cool' turns warm pixels teal.
+function recolourTexture(src, mode) {
   if (!src || !src.image) return null;
   const img = src.image;
   const c = document.createElement('canvas');
@@ -449,34 +450,20 @@ function hueShiftTexture(src, inFrom, hueTo, satBoost) {
   let data;
   try { data = g.getImageData(0, 0, c.width, c.height); } catch (e) { return null; }
   const d = data.data;
+  const cl = (v) => v < 0 ? 0 : v > 255 ? 255 : v;
   for (let i = 0; i < d.length; i += 4) {
-    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
-    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
-    const l = (mx + mn) / 2;
-    const delta = mx - mn;
-    if (delta < 0.06) continue;
-    let h;
-    if (mx === r) h = ((gg - b) / delta) % 6;
-    else if (mx === gg) h = (b - r) / delta + 2;
-    else h = (r - gg) / delta + 4;
-    h = (h * 60 + 360) % 360;
-    if (!inFrom(h)) continue;
-    const s0 = delta / (1 - Math.abs(2 * l - 1) || 1);
-    const h2 = hueTo(h);
-    const c1 = (1 - Math.abs(2 * l - 1)) * Math.min(1, s0 * satBoost);
-    const x = c1 * (1 - Math.abs(((h2 / 60) % 2) - 1));
-    const m = l - c1 / 2;
-    const seg = Math.floor(h2 / 60) % 6;
-    let r2, g2, b2;
-    if (seg === 0) { r2 = c1; g2 = x; b2 = 0; }
-    else if (seg === 1) { r2 = x; g2 = c1; b2 = 0; }
-    else if (seg === 2) { r2 = 0; g2 = c1; b2 = x; }
-    else if (seg === 3) { r2 = 0; g2 = x; b2 = c1; }
-    else if (seg === 4) { r2 = x; g2 = 0; b2 = c1; }
-    else { r2 = c1; g2 = 0; b2 = x; }
-    d[i] = Math.round(Math.min(1, Math.max(0, r2 + m)) * 255);
-    d[i + 1] = Math.round(Math.min(1, Math.max(0, g2 + m)) * 255);
-    d[i + 2] = Math.round(Math.min(1, Math.max(0, b2 + m)) * 255);
+    const r = d[i], gg = d[i + 1], b = d[i + 2];
+    if (mode === 'warm') {
+      if (b < r - 6) continue;                 // already warm, leave it
+      d[i] = cl(r * 0.92 + 78);
+      d[i + 1] = cl(gg * 0.86 + 26);
+      d[i + 2] = cl(b * 0.46);
+    } else {
+      if (r < b + 6) continue;                 // already cool, leave it
+      d[i] = cl(r * 0.34);
+      d[i + 1] = cl(gg * 0.88 + 44);
+      d[i + 2] = cl(b * 0.86 + 52);
+    }
   }
   g.putImageData(data, 0, 0);
   const tex = new THREE.CanvasTexture(c);
@@ -509,8 +496,8 @@ function loadCharacterModel() {
       gltf.scene.traverse((o) => {
         if (!baseMap && (o.isMesh || o.isSkinnedMesh) && o.material && o.material.map) baseMap = o.material.map;
       });
-      const enemyMap = baseMap ? hueShiftTexture(baseMap, (h) => h > 165 && h < 300, () => 16, 1.6) : null;
-      const playerMap = baseMap ? hueShiftTexture(baseMap, (h) => h < 28 || h > 328, () => 198, 1.2) : null;
+      const enemyMap = baseMap ? recolourTexture(baseMap, 'warm') : null;
+      const playerMap = baseMap ? recolourTexture(baseMap, 'cool') : null;
       const bodyHeight = maxY > minY ? maxY - minY : 1.85;
       charTemplate = {
         scene: gltf.scene,
