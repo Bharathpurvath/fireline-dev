@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=31';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=31';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=31';
-import { GLTFLoader } from './GLTFLoader.js?v=31';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=31';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=31';
+import * as THREE from './three.module.min.js?v=32';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=32';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=32';
+import { GLTFLoader } from './GLTFLoader.js?v=32';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=32';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=32';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -230,7 +230,7 @@ function buildProps(m) {
   scene.add(rockMesh);
 
   // loot
-  lootMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.55, 0.55, 0.55), matWhite(), m.loot.length);
+  lootMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), matWhite(), m.loot.length);
   m.loot.forEach((it, i) => lootMesh.setColorAt(i, col.setHex(lootColor(it))));
   if (lootMesh.instanceColor) lootMesh.instanceColor.needsUpdate = true;
   scene.add(lootMesh);
@@ -245,7 +245,7 @@ function buildProps(m) {
   // ground markers: shadow blob + team ring under every player
   const n = m.entities.length;
   shadowMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }), n);
-  ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.62, 0.74, 18), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }), n);
+  ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.58, 0.80, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }), n);
   m.entities.forEach((e, i) => ringMesh.setColorAt(i, col.setHex(e.isPlayer ? 0x2ec4f0 : 0xff4d5e)));
   if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
   for (const mesh of [shadowMesh, ringMesh]) {
@@ -433,8 +433,8 @@ function buildChars(m) {
     canopy.castShadow = true;
     root.add(canopy);
     if (e.revenge) {
-      const marker = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), new THREE.MeshBasicMaterial({ color: 0xff2d55 }));
-      marker.position.set(0, 2.35, 0);
+      const marker = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.52, 4), new THREE.MeshBasicMaterial({ color: 0xff2d55 }));
+      marker.position.set(0, 2.55, 0);
       marker.rotation.x = Math.PI;
       root.add(marker);
     }
@@ -518,11 +518,11 @@ function syncChars(m, alpha, dt) {
 }
 
 function lootColor(it) {
-  if (it.kind === 'weapon') return [0xdfe6ee, 0x62b6ff, 0xffcf4d][it.rarity || 0];
-  if (it.kind === 'ammo') return 0x62b6ff;
-  if (it.kind === 'medkit') return 0x53e08a;
-  if (it.kind === 'gloo') return 0xff7ab8;
-  return 0xb07cff;
+  if (it.kind === 'weapon') return [0xb9c0c6, 0x4a7fa8, 0xc9a44a][it.rarity || 0];
+  if (it.kind === 'ammo') return 0x4a7fa8;
+  if (it.kind === 'medkit') return 0x4a9e6b;
+  if (it.kind === 'gloo') return 0xb85c8a;
+  return 0x8a63c4;
 }
 
 function clearScene() {
