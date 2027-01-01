@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=67';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=67';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=67';
-import { GLTFLoader } from './GLTFLoader.js?v=67';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=67';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=67';
+import * as THREE from './three.module.min.js?v=68';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=68';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=68';
+import { GLTFLoader } from './GLTFLoader.js?v=68';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=68';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=68';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -279,11 +279,11 @@ function buildFacades(m) {
             nx: f.n[0], nz: f.n[1], lit: m.rand() < 0.12,
           });
           frames.push({
-            x: o.x + (alongX ? t : ox * 1.002), y, z: o.z + (alongX ? oz * 1.002 : t),
+            x: o.x + (alongX ? t : ox * 0.994), y, z: o.z + (alongX ? oz * 0.994 : t),
             nx: f.n[0], nz: f.n[1],
           });
           sills.push({
-            x: o.x + (alongX ? t : ox * 1.004), y: y - 0.66, z: o.z + (alongX ? oz * 1.004 : t),
+            x: o.x + (alongX ? t : ox * 1.012), y: y - 0.68, z: o.z + (alongX ? oz * 1.012 : t),
             nx: f.n[0], nz: f.n[1],
           });
         }
