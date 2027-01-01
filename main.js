@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=41';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=41';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=41';
-import { GLTFLoader } from './GLTFLoader.js?v=41';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=41';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=41';
+import * as THREE from './three.module.min.js?v=42';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=42';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=42';
+import { GLTFLoader } from './GLTFLoader.js?v=42';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=42';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=42';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -599,6 +599,19 @@ function buildChars(m) {
       if (o.isMesh || o.isSkinnedMesh) { o.castShadow = true; o.frustumCulled = false; }
     });
     const body = mergeBody(root);
+    // recolour every mesh of the character, not just the merged body: the helmet and cape
+    // carry their own materials and would otherwise keep the original blue/red atlas
+    if (charTemplate.enemyMap || charTemplate.playerMap) {
+      const map = e.isPlayer ? charTemplate.playerMap : charTemplate.enemyMap;
+      if (map) {
+        root.traverse((o) => {
+          if (!(o.isMesh || o.isSkinnedMesh) || !o.material || !o.material.map) return;
+          o.material = o.material.clone();
+          o.material.map = map;
+          o.material.needsUpdate = true;
+        });
+      }
+    }
     if (body) {
       // enemies: warm tint plus a small self-lit lift, so scene lighting cannot crush them to a
       // dark smudge at range and the helmet (top of the silhouette) stays warm too.
