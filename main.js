@@ -117,9 +117,9 @@ function buildHorizon() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  horizonRing = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4e6b52, side: THREE.DoubleSide }));
-  horizonRing.frustumCulled = false;
-  scene.add(horizonRing);
+  const ring = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4e6b52, side: THREE.DoubleSide }));
+  ring.frustumCulled = false;
+  scene.add(ring);
 }
 buildHorizon();
 
@@ -222,7 +222,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
-let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null, horizonRing = null;
+let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
 const lootByKind = {};   // kind -> { mesh, cap }
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
