@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=54';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=54';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=54';
-import { GLTFLoader } from './GLTFLoader.js?v=54';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=54';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=54';
+import * as THREE from './three.module.min.js?v=55';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=55';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=55';
+import { GLTFLoader } from './GLTFLoader.js?v=55';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=55';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=55';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -420,21 +420,24 @@ function buildProps(m) {
   // downstream of this point is unchanged.
   const rndC = mulberry32(7777);
   const bars = [], pals = [], cras = [];
+  const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
   for (const o of m.obstacles) {
     if (o.kind !== 'building' && o.kind !== 'container' && o.kind !== 'stall') continue;
-    const n = 4 + Math.floor(rndC() * 4);
-    for (let i = 0; i < n; i++) {
-      const side = Math.floor(rndC() * 4);
-      const alongX = side < 2;
-      const span = alongX ? o.w : o.d;
-      const off = (alongX ? o.d : o.w) / 2 + 0.55 + rndC() * 0.9;
-      const t = (rndC() - 0.5) * span * 0.8;
-      const x = o.x + (alongX ? t : (side === 2 ? -off : off));
-      const z = o.z + (alongX ? (side === 0 ? -off : off) : t);
-      const pick = rndC();
-      if (pick < 0.42) bars.push({ x, z, rot: rndC() * 6.28 });
-      else if (pick < 0.74) pals.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2 });
-      else cras.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2, s: 0.75 + rndC() * 0.5 });
+    // cluster the props on the corners: a corner is visible from any side, where a prop on a
+    // random face is often behind the wall
+    for (const [sx, sz] of CORNERS) {
+      if (rndC() > 0.75) continue;
+      const cx = o.x + sx * (o.w / 2 + 0.7 + rndC() * 1.0);
+      const cz = o.z + sz * (o.d / 2 + 0.7 + rndC() * 1.0);
+      const n = 1 + Math.floor(rndC() * 2);
+      for (let i = 0; i < n; i++) {
+        const x = cx + (rndC() - 0.5) * 1.5;
+        const z = cz + (rndC() - 0.5) * 1.5;
+        const pick = rndC();
+        if (pick < 0.45) bars.push({ x, z, rot: rndC() * 6.28 });
+        else if (pick < 0.75) pals.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2 });
+        else cras.push({ x, z, rot: Math.floor(rndC() * 4) * Math.PI / 2, s: 0.75 + rndC() * 0.5 });
+      }
     }
   }
   const BARREL_COLS = [0x8a5a3c, 0x4a6b7a, 0x6b7a4a, 0x8a8a86];
