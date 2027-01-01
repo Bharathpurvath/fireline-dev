@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=39';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=39';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=39';
-import { GLTFLoader } from './GLTFLoader.js?v=39';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=39';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=39';
+import * as THREE from './three.module.min.js?v=40';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=40';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=40';
+import { GLTFLoader } from './GLTFLoader.js?v=40';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=40';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=40';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -207,6 +207,87 @@ const PALETTE = {
   tank: 0xc7ccc3, ramp: 0xaea696, fallback: 0xcfc9bc,
 };
 
+
+// facade detail: windows, doors and a sign strip, all instanced (one draw call each)
+let facadeWin = null, facadeDoor = null, facadeSign = null;
+const SIGN_COLORS = [0xb4553f, 0x3f6b8a, 0x8a6b3f, 0x5a7a4a, 0x8a4a6a];
+
+function buildFacades(m) {
+  const wins = [], doors = [], signs = [];
+  for (const o of m.obstacles) {
+    if (o.kind !== 'building') continue;
+    if (o.h < 3.4 || o.w < 3 || o.d < 3) continue;
+    const faces = [
+      { n: [0, -1], width: o.w }, { n: [0, 1], width: o.w },
+      { n: [-1, 0], width: o.d }, { n: [1, 0], width: o.d },
+    ];
+    for (const f of faces) {
+      const alongX = f.n[0] === 0;
+      const usable = f.width - 2.2;
+      if (usable < 1.6) continue;
+      const cols = Math.max(1, Math.round(usable / 3.2));
+      const step = usable / cols;
+      const ox = alongX ? 0 : f.n[0] * (o.w / 2 + 0.05);
+      const oz = alongX ? f.n[1] * (o.d / 2 + 0.05) : 0;
+      for (let fi = 0; fi < 4; fi++) {
+        const y = 2.0 + fi * 2.4;
+        if (y + 0.6 > o.h - 0.3) break;
+        for (let ci = 0; ci < cols; ci++) {
+          const t = -f.width / 2 + 1.1 + step * (ci + 0.5);
+          wins.push({
+            x: o.x + (alongX ? t : ox), y, z: o.z + (alongX ? oz : t),
+            nx: f.n[0], nz: f.n[1], lit: m.rand() < 0.12,
+          });
+        }
+      }
+      // door and sign only on the shaded faces, which is where the player usually looks
+      if (f.n[0] === -1 || f.n[1] === -1) {
+        doors.push({ x: o.x + (alongX ? 0 : ox * 1.004), y: 1.15, z: o.z + (alongX ? oz * 1.004 : 0), nx: f.n[0], nz: f.n[1] });
+        signs.push({
+          x: o.x + (alongX ? 0 : ox * 1.01), y: 2.85, z: o.z + (alongX ? oz * 1.01 : 0),
+          nx: f.n[0], nz: f.n[1],
+          c: SIGN_COLORS[Math.floor(m.rand() * SIGN_COLORS.length) % SIGN_COLORS.length],
+        });
+      }
+    }
+  }
+
+  const place = (mesh, list, w, h, dy) => {
+    if (!list.length) return;
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3(1, 1, 1);
+    const mm = new THREE.Matrix4();
+    list.forEach((it, i) => {
+      q.setFromAxisAngle(UP, Math.atan2(it.nx, it.nz));
+      v.set(it.x, it.y, it.z);
+      mm.compose(v, q, sc);
+      mesh.setMatrixAt(i, mm);
+      if (it.c !== undefined) mesh.setColorAt(i, col.setHex(it.c));
+      else if (it.lit !== undefined) mesh.setColorAt(i, col.setHex(it.lit ? 0xffdca6 : 0x2f3944));
+    });
+    mesh.count = list.length;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  };
+
+  if (wins.length) {
+    facadeWin = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.95, 1.15), matWhite(), wins.length);
+    place(facadeWin, wins);
+  }
+  if (doors.length) {
+    facadeDoor = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.5, 2.3), new THREE.MeshLambertMaterial({ color: 0x33302c }), doors.length);
+    place(facadeDoor, doors);
+  }
+  if (signs.length) {
+    facadeSign = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.8, 0.55), matWhite(), signs.length);
+    place(facadeSign, signs);
+  }
+}
+
 function buildProps(m) {
   // obstacles
   obstaclesMesh = new THREE.InstancedMesh(boxGeo, matWhite(), m.obstacles.length);
@@ -236,6 +317,8 @@ function buildProps(m) {
   if (plinthMesh.instanceColor) plinthMesh.instanceColor.needsUpdate = true;
   plinthMesh.receiveShadow = true;
   scene.add(plinthMesh);
+
+  buildFacades(m);
 
   // trees
   treesTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.6, 5), new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
@@ -585,7 +668,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, facadeWin, facadeDoor, facadeSign]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
