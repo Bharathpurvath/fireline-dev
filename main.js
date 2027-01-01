@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=40';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=40';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=40';
-import { GLTFLoader } from './GLTFLoader.js?v=40';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=40';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=40';
+import * as THREE from './three.module.min.js?v=41';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=41';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=41';
+import { GLTFLoader } from './GLTFLoader.js?v=41';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=41';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=41';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -436,6 +436,57 @@ function buildProps(m) {
 const gunGeo = new THREE.BoxGeometry(0.16, 0.16, 0.95);
 const gunMat = new THREE.MeshLambertMaterial({ color: 0x24282e });
 
+
+// hue-shift a copy of the character atlas. Used to separate the two sides by colour
+// family at the texture level, which a colour multiply cannot do on a blue-grey atlas.
+function hueShiftTexture(src, inFrom, hueTo, satBoost) {
+  if (!src || !src.image) return null;
+  const img = src.image;
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  let data;
+  try { data = g.getImageData(0, 0, c.width, c.height); } catch (e) { return null; }
+  const d = data.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, gg = d[i + 1] / 255, b = d[i + 2] / 255;
+    const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+    const l = (mx + mn) / 2;
+    const delta = mx - mn;
+    if (delta < 0.06) continue;
+    let h;
+    if (mx === r) h = ((gg - b) / delta) % 6;
+    else if (mx === gg) h = (b - r) / delta + 2;
+    else h = (r - gg) / delta + 4;
+    h = (h * 60 + 360) % 360;
+    if (!inFrom(h)) continue;
+    const s0 = delta / (1 - Math.abs(2 * l - 1) || 1);
+    const h2 = hueTo(h);
+    const c1 = (1 - Math.abs(2 * l - 1)) * Math.min(1, s0 * satBoost);
+    const x = c1 * (1 - Math.abs(((h2 / 60) % 2) - 1));
+    const m = l - c1 / 2;
+    const seg = Math.floor(h2 / 60) % 6;
+    let r2, g2, b2;
+    if (seg === 0) { r2 = c1; g2 = x; b2 = 0; }
+    else if (seg === 1) { r2 = x; g2 = c1; b2 = 0; }
+    else if (seg === 2) { r2 = 0; g2 = c1; b2 = x; }
+    else if (seg === 3) { r2 = 0; g2 = x; b2 = c1; }
+    else if (seg === 4) { r2 = x; g2 = 0; b2 = c1; }
+    else { r2 = c1; g2 = 0; b2 = x; }
+    d[i] = Math.round(Math.min(1, Math.max(0, r2 + m)) * 255);
+    d[i + 1] = Math.round(Math.min(1, Math.max(0, g2 + m)) * 255);
+    d[i + 2] = Math.round(Math.min(1, Math.max(0, b2 + m)) * 255);
+  }
+  g.putImageData(data, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.flipY = src.flipY;
+  tex.colorSpace = src.colorSpace;
+  tex.wrapS = src.wrapS;
+  tex.wrapT = src.wrapT;
+  return tex;
+}
+
 function loadCharacterModel() {
   return new Promise((resolve) => {
     const loader = new GLTFLoader();
@@ -452,9 +503,19 @@ function loadCharacterModel() {
         minY = Math.min(minY, bb.min.y);
         maxY = Math.max(maxY, bb.max.y);
       });
+      // two recoloured atlases: enemies go orange-red, the player goes teal,
+      // so the two sides never share a colour family
+      let baseMap = null;
+      gltf.scene.traverse((o) => {
+        if (!baseMap && (o.isMesh || o.isSkinnedMesh) && o.material && o.material.map) baseMap = o.material.map;
+      });
+      const enemyMap = baseMap ? hueShiftTexture(baseMap, (h) => h > 165 && h < 300, () => 16, 1.6) : null;
+      const playerMap = baseMap ? hueShiftTexture(baseMap, (h) => h < 28 || h > 328, () => 198, 1.2) : null;
       const bodyHeight = maxY > minY ? maxY - minY : 1.85;
       charTemplate = {
         scene: gltf.scene,
+        enemyMap,
+        playerMap,
         animations: gltf.animations,
         scale: 1.85 / bodyHeight,
         footOffset: -minY * (1.85 / bodyHeight),
@@ -545,11 +606,13 @@ function buildChars(m) {
       const enemy = !e.isPlayer;
       // the helmet texture is bluish, so a warm multiply alone leaves it grey: the self-lit lift
       // is what keeps the whole silhouette warm and bright at range.
-      const tint = enemy ? [0xffa15c, 0xff8a4c, 0xf59a6e, 0xffb877][e.id % 4] : 0xb9d0f5;
+      const map = enemy ? charTemplate.enemyMap : charTemplate.playerMap;
+      if (map) { body.material.map = map; body.material.needsUpdate = true; }
+      const tint = enemy ? 0xfff0e4 : 0xe9f3ff;
       body.material.color.setHex(tint);
       if (body.material.emissive) {
-        body.material.emissive.setHex(enemy ? 0x4a2410 : 0x101822);
-        body.material.emissiveIntensity = enemy ? 0.8 : 0.25;
+        body.material.emissive.setHex(enemy ? 0x3a1c0a : 0x0c1420);
+        body.material.emissiveIntensity = enemy ? 0.35 : 0.2;
       }
     }
     const mixer = new THREE.AnimationMixer(root);
