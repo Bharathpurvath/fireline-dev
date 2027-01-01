@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=70';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=70';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=70';
-import { GLTFLoader } from './GLTFLoader.js?v=70';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=70';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=70';
+import * as THREE from './three.module.min.js?v=71';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=71';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=71';
+import { GLTFLoader } from './GLTFLoader.js?v=71';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=71';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=71';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -225,7 +225,7 @@ const col = new THREE.Color();
 
 let rockBoxMesh = null, medCrossMesh = null, lootShadowMesh = null, barrelHoopMesh = null, crateSlatMesh = null, winFrame = null, winSill = null, floorBand = null, signMark = null;
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
-let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
+let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null, clutterShadowMesh = null;
 var horizonMesh;   // the distant treeline; follows the camera so it stays distant. No initialiser:
 // this statement runs after buildHorizon() has already assigned it, and `= null` would wipe it.
 const lootByKind = {};   // kind -> { mesh, cap }
@@ -597,8 +597,8 @@ function buildProps(m) {
   clutterCrate.castShadow = true;
   scene.add(clutterCrate);
 
-  // near-black hardware, proud of the body: hoops on the barrels, slats on the crates
-  const HARDWARE = new THREE.MeshLambertMaterial({ color: 0x2b2824 });
+  // dark hardware, proud of the body: hoops on the barrels, a corner frame on the crates
+  const HARDWARE = new THREE.MeshLambertMaterial({ color: 0x3a322a });
   const hoopGeo = mergeGeometries([
     new THREE.CylinderGeometry(0.452, 0.452, 0.10, 10, 1, true).translate(0, 0.27, 0),
     new THREE.CylinderGeometry(0.452, 0.452, 0.10, 10, 1, true).translate(0, 0.78, 0),
@@ -614,13 +614,18 @@ function buildProps(m) {
   barrelHoopMesh.instanceMatrix.needsUpdate = true;
   scene.add(barrelHoopMesh);
 
+  // a crate frame, not plates: corner posts plus a thin rim along the top and bottom edges,
+  // so the wood body still shows between them
   const slat = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  const rim = (y) => [
+    slat(0.80, 0.06, 0.06, 0, y, -0.37), slat(0.80, 0.06, 0.06, 0, y, 0.37),
+    slat(0.06, 0.06, 0.74, -0.37, y, 0), slat(0.06, 0.06, 0.74, 0.37, y, 0),
+  ];
   const slatGeo = mergeGeometries([
-    slat(0.80, 0.08, 0.80, 0, 0.05, 0),
-    slat(0.80, 0.08, 0.80, 0, 0.70, 0),
-    slat(0.08, 0.80, 0.08, -0.37, 0.36, -0.37), slat(0.08, 0.80, 0.08, 0.37, 0.36, -0.37),
-    slat(0.08, 0.80, 0.08, -0.37, 0.36, 0.37), slat(0.08, 0.80, 0.08, 0.37, 0.36, 0.37),
-  ], false) || new THREE.BoxGeometry(0.80, 0.08, 0.80);
+    ...rim(0.06), ...rim(0.68),
+    slat(0.07, 0.74, 0.07, -0.37, 0.37, -0.37), slat(0.07, 0.74, 0.07, 0.37, 0.37, -0.37),
+    slat(0.07, 0.74, 0.07, -0.37, 0.37, 0.37), slat(0.07, 0.74, 0.07, 0.37, 0.37, 0.37),
+  ], false) || new THREE.BoxGeometry(0.80, 0.06, 0.06);
   crateSlatMesh = new THREE.InstancedMesh(slatGeo, HARDWARE, Math.max(1, cras.length));
   cras.forEach((b, i) => {
     tmpQ.setFromAxisAngle(UP, b.rot);
@@ -631,6 +636,25 @@ function buildProps(m) {
   crateSlatMesh.count = cras.length;
   crateSlatMesh.instanceMatrix.needsUpdate = true;
   scene.add(crateSlatMesh);
+
+  // contact shadows under the clutter: without them a barrel or crate reads as hovering
+  clutterShadowMesh = new THREE.InstancedMesh(
+    new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x2a2f22, transparent: true, opacity: 0.34, depthWrite: false }),
+    Math.max(1, bars.length + pals.length + cras.length));
+  let csN = 0;
+  const putContact = (x, z, r) => {
+    tmpQ.identity(); tmpV.set(x, 0.016, z); tmpS.set(r, 1, r);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    clutterShadowMesh.setMatrixAt(csN++, tmpMat);
+  };
+  bars.forEach((b) => putContact(b.x, b.z, 0.56));
+  pals.forEach((b) => putContact(b.x, b.z, 0.72));
+  cras.forEach((b) => putContact(b.x, b.z, 0.60 * b.s));
+  clutterShadowMesh.count = csN;
+  clutterShadowMesh.instanceMatrix.needsUpdate = true;
+  clutterShadowMesh.frustumCulled = false;
+  scene.add(clutterShadowMesh);
 
   // grass tufts: two crossed blades per instance; a tuft inside a building is fully enclosed,
   // so no collision test is needed
@@ -1131,7 +1155,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, rockBoxMesh, medCrossMesh, lootShadowMesh, barrelHoopMesh, crateSlatMesh, winFrame, winSill, floorBand, signMark, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, rockBoxMesh, medCrossMesh, lootShadowMesh, barrelHoopMesh, crateSlatMesh, clutterShadowMesh, winFrame, winSill, floorBand, signMark, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
