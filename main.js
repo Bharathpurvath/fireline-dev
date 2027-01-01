@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=53';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=53';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=53';
-import { GLTFLoader } from './GLTFLoader.js?v=53';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=53';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=53';
+import * as THREE from './three.module.min.js?v=54';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=54';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=54';
+import { GLTFLoader } from './GLTFLoader.js?v=54';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=54';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=54';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -422,7 +422,7 @@ function buildProps(m) {
   const bars = [], pals = [], cras = [];
   for (const o of m.obstacles) {
     if (o.kind !== 'building' && o.kind !== 'container' && o.kind !== 'stall') continue;
-    const n = 2 + Math.floor(rndC() * 3);
+    const n = 4 + Math.floor(rndC() * 4);
     for (let i = 0; i < n; i++) {
       const side = Math.floor(rndC() * 4);
       const alongX = side < 2;
@@ -486,7 +486,7 @@ function buildProps(m) {
   // grass tufts: two crossed blades per instance; a tuft inside a building is fully enclosed,
   // so no collision test is needed
   const rndT = mulberry32(4242);
-  const TUFT_N = 1200;
+  const TUFT_N = 2000;
   // each tuft is four tapered blades, so the silhouette is pointed like grass instead of a flat card
   const blade = (dx, dz, tilt, h) => {
     const g = new THREE.ConeGeometry(0.05, h, 3);
