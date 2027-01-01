@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=45';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=45';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=45';
-import { GLTFLoader } from './GLTFLoader.js?v=45';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=45';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=45';
+import * as THREE from './three.module.min.js?v=46';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=46';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=46';
+import { GLTFLoader } from './GLTFLoader.js?v=46';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=46';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=46';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -325,23 +325,24 @@ function buildProps(m) {
   const BLOBS = 5;
   const LEAF_COLS = [0x3d5c33, 0x47693a, 0x35502c, 0x516f3c];
   treesTrunk = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.15, 0.32, 3.1, 6),
+    new THREE.CylinderGeometry(0.14, 0.28, 3.3, 6),
     new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
   treesLeaf = new THREE.InstancedMesh(
-    new THREE.IcosahedronGeometry(1, 1), matWhite(), m.trees.length * BLOBS);
+    new THREE.IcosahedronGeometry(1, 1),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), m.trees.length * BLOBS);
   let leafN = 0;
   m.trees.forEach((t, i) => {
     const s = t.s;
     tmpQ.setFromAxisAngle(UP, i * 1.7);
-    tmpV.set(t.x, 1.55 * s, t.z);
+    tmpV.set(t.x, 1.65 * s, t.z);
     tmpS.set(s, s, s);
     tmpMat.compose(tmpV, tmpQ, tmpS);
     treesTrunk.setMatrixAt(i, tmpMat);
-    const crown = 3.3 * s;
+    const crown = 3.45 * s;
     for (let b = 0; b < BLOBS; b++) {
       const ang = i * 1.7 + (b / BLOBS) * Math.PI * 2;
       const rad = (b === 0 ? 0 : 0.52 + 0.22 * ((i + b) % 3)) * s;
-      const r = (b === 0 ? 1.5 : 1.0 + 0.22 * ((i * 3 + b) % 4)) * s;
+      const r = (b === 0 ? 1.38 : 0.92 + 0.2 * ((i * 3 + b) % 4)) * s;
       const y = crown + (b === 0 ? 0.5 : (b % 2 ? -0.2 : 0.3)) * s;
       tmpQ.setFromAxisAngle(UP, ang * 1.9);
       tmpV.set(t.x + Math.cos(ang) * rad, y, t.z + Math.sin(ang) * rad);
