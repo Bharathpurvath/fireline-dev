@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=26';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=26';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=26';
-import { GLTFLoader } from './GLTFLoader.js?v=26';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=26';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=26';
+import * as THREE from './three.module.min.js?v=25';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=25';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=25';
+import { GLTFLoader } from './GLTFLoader.js?v=25';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=25';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=25';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -41,33 +41,30 @@ const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').mat
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-const SKY = 0xc9d6dc;
+const SKY = 0xbcd9ee;
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 55, 230);
+scene.fog = new THREE.Fog(SKY, 70, 260);
 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1600);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x3a422c, 0.65));
-const sun = new THREE.DirectionalLight(0xffe8c8, 2.4);
+scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x4a5a3a, 1.0));
+const sun = new THREE.DirectionalLight(0xfff3d6, 1.5);
 sun.position.set(70, 120, 40);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -26;
-sun.shadow.camera.right = 26;
-sun.shadow.camera.top = 26;
-sun.shadow.camera.bottom = -26;
+sun.shadow.camera.left = -48;
+sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48;
+sun.shadow.camera.bottom = -48;
 sun.shadow.camera.near = 1;
 sun.shadow.camera.far = 260;
-sun.shadow.bias = -0.0012;
-sun.shadow.normalBias = 0.02;
+sun.shadow.bias = -0.0016;
+sun.shadow.normalBias = 0.03;
 scene.add(sun);
 scene.add(sun.target);
 
@@ -77,10 +74,10 @@ function skyTexture() {
   c.width = 8; c.height = 256;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#356aa4');
-  grad.addColorStop(0.42, '#7ba6cc');
-  grad.addColorStop(0.74, '#c2d2da');
-  grad.addColorStop(1, '#d6dee2');
+  grad.addColorStop(0, '#2f6fb0');
+  grad.addColorStop(0.45, '#7fb2dd');
+  grad.addColorStop(0.72, '#c8e2f2');
+  grad.addColorStop(1, '#e8f2f6');
   g.fillStyle = grad;
   g.fillRect(0, 0, 8, 256);
   const tex = new THREE.CanvasTexture(c);
@@ -100,14 +97,14 @@ function groundTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#5d6a44';
+  g.fillStyle = '#4b6737';
   g.fillRect(0, 0, S, S);
   // soft dirt patches
   for (let i = 0; i < 26; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 18 + Math.random() * 70;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, 'rgba(108,96,72,0.26)');
-    grad.addColorStop(1, 'rgba(108,96,72,0)');
+    grad.addColorStop(0, 'rgba(112,98,64,0.30)');
+    grad.addColorStop(1, 'rgba(112,98,64,0)');
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
@@ -115,7 +112,7 @@ function groundTexture() {
   for (let i = 0; i < 5200; i++) {
     const x = Math.random() * S, y = Math.random() * S;
     const v = Math.random();
-    g.fillStyle = v < 0.42 ? 'rgba(74,86,56,0.5)' : v < 0.78 ? 'rgba(104,112,74,0.42)' : 'rgba(126,126,88,0.3)';
+    g.fillStyle = v < 0.42 ? 'rgba(56,80,42,0.55)' : v < 0.78 ? 'rgba(96,120,64,0.45)' : 'rgba(130,146,84,0.35)';
     g.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 4);
   }
   const tex = new THREE.CanvasTexture(c);
@@ -144,7 +141,7 @@ const tmpS = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
-let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
+let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null;
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
 let charTemplate = null;
@@ -160,12 +157,7 @@ function buildProps(m) {
     tmpS.set(o.w, o.h, o.d);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
     obstaclesMesh.setMatrixAt(i, tmpMat);
-    const palette = {
-      building: 0xb5afa3, container: 0xa9673a, rock: 0x7c7a72,
-      temple: 0xb3ab9a, pillar: 0xa89f8d, stall: 0x8d6a45, bund: 0x6f7554,
-      tank: 0x9fa39c, ramp: 0x8b8578,
-    };
-    const c = palette[o.kind] || 0xa8a49a;
+    const c = o.kind === 'container' ? 0xb5753a : o.kind === 'rock' ? 0x6f6a63 : 0x97a1ab;
     obstaclesMesh.setColorAt(i, col.setHex(c));
   });
   obstaclesMesh.instanceMatrix.needsUpdate = true;
@@ -174,21 +166,9 @@ function buildProps(m) {
   obstaclesMesh.receiveShadow = true;
   scene.add(obstaclesMesh);
 
-  // a dark plinth at the base of every solid: cheap contact grounding
-  plinthMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0x6b675f }), m.obstacles.length);
-  m.obstacles.forEach((o, i) => {
-    tmpV.set(o.x, 0.22, o.z);
-    tmpS.set(o.w * 1.05, 0.44, o.d * 1.05);
-    tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
-    plinthMesh.setMatrixAt(i, tmpMat);
-  });
-  plinthMesh.instanceMatrix.needsUpdate = true;
-  plinthMesh.receiveShadow = true;
-  scene.add(plinthMesh);
-
   // trees
   treesTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.22, 2.6, 5), new THREE.MeshLambertMaterial({ color: 0x6b4f32 }), m.trees.length);
-  treesLeaf = new THREE.InstancedMesh(new THREE.ConeGeometry(1.7, 3.6, 6), new THREE.MeshLambertMaterial({ color: 0x46603a }), m.trees.length);
+  treesLeaf = new THREE.InstancedMesh(new THREE.ConeGeometry(1.7, 3.6, 6), new THREE.MeshLambertMaterial({ color: 0x3f6b33 }), m.trees.length);
   m.trees.forEach((t, i) => {
     tmpV.set(t.x, 1.3 * t.s, t.z); tmpS.set(t.s, t.s, t.s);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
@@ -205,7 +185,7 @@ function buildProps(m) {
   // bushes and small rocks (decor, no collision)
   const bushes = m.scatter.filter((s) => s.kind === 'bush');
   const rocks = m.scatter.filter((s) => s.kind === 'rock');
-  bushMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: 0x53663f }), bushes.length);
+  bushMesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.8, 0), new THREE.MeshLambertMaterial({ color: 0x4c7a3c }), bushes.length);
   bushes.forEach((b, i) => {
     tmpQ.setFromAxisAngle(UP, b.rot);
     tmpV.set(b.x, 0.45 * b.s, b.z); tmpS.set(b.s, b.s * 0.8, b.s);
@@ -215,7 +195,7 @@ function buildProps(m) {
   bushMesh.instanceMatrix.needsUpdate = true;
   bushMesh.castShadow = true;
   scene.add(bushMesh);
-  rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), new THREE.MeshLambertMaterial({ color: 0x84827a }), rocks.length);
+  rockMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.6, 0), new THREE.MeshLambertMaterial({ color: 0x8b8b86 }), rocks.length);
   rocks.forEach((r, i) => {
     tmpQ.setFromAxisAngle(UP, r.rot);
     tmpV.set(r.x, 0.25 * r.s, r.z); tmpS.set(r.s, r.s * 0.7, r.s);
@@ -524,7 +504,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
@@ -748,7 +728,7 @@ function sfxTone(freq, dur, gain = 0.06, type = 'square') {
 function newMatch() {
   clearScene();
   match = createMatch({
-    seed: (Date.now() ^ (Math.random() * 1e6)) >>> 0,
+    seed: (() => { const s = new URLSearchParams(location.search).get('seed'); return s ? (parseInt(s, 10) >>> 0) : ((Date.now() ^ (Math.random() * 1e6)) >>> 0); })(),
     bots: 14,
     revengeName: profile.lastKiller || null,
   });
@@ -922,7 +902,7 @@ function updateCamera(m, dt, alpha) {
   const pz = lerp(p.pz ?? p.z, p.z, alpha);
   const targetY = dropping ? (p.y || 0) + 1.2 : portrait2() ? 1.95 : 1.7;
   const portrait = camera.aspect < 0.95;
-  const dist = dropping ? (portrait ? 11 : 13) : portrait ? 6.4 : 5.2;
+  const dist = dropping ? (portrait ? 11 : 13) : portrait ? 7.4 : 6.6;
   const pitchUse = dropping ? Math.min(look.pitch, -0.25) : look.pitch;
   const cy = Math.cos(pitchUse), sy = Math.sin(pitchUse);
   const fx = Math.sin(look.yaw) * cy, fz = Math.cos(look.yaw) * cy, fy = sy;
@@ -1139,7 +1119,6 @@ function frame(now) {
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
-  camera.fov = w / h < 0.95 ? 72 : 62;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
 }
