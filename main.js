@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=66';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=66';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=66';
-import { GLTFLoader } from './GLTFLoader.js?v=66';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=66';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=66';
+import * as THREE from './three.module.min.js?v=67';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=67';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=67';
+import { GLTFLoader } from './GLTFLoader.js?v=67';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=67';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=67';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -363,11 +363,11 @@ function buildFacades(m) {
     scene.add(floorBand);
   }
   if (frames.length) {
-    winFrame = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.16, 1.36), new THREE.MeshLambertMaterial({ color: 0x39352f }), frames.length);
+    winFrame = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.18, 1.38), new THREE.MeshLambertMaterial({ color: 0xd9d3c4 }), frames.length);
     place(winFrame, frames);
   }
   if (sills.length) {
-    winSill = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.16, 0.12), new THREE.MeshLambertMaterial({ color: 0xc9c2b2 }), sills.length);
+    winSill = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.22, 0.14), new THREE.MeshLambertMaterial({ color: 0xcfc8b8 }), sills.length);
     place(winSill, sills);
   }
   if (marks.length) {
