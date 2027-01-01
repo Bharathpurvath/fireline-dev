@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=36';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=36';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=36';
-import { GLTFLoader } from './GLTFLoader.js?v=36';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=36';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=36';
+import * as THREE from './three.module.min.js?v=37';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=37';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=37';
+import { GLTFLoader } from './GLTFLoader.js?v=37';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=37';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=37';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -456,7 +456,8 @@ function buildChars(m) {
     });
     const body = mergeBody(root);
     if (body) {
-      const tint = e.isPlayer ? 0xffffff : [0xf0d3c8, 0xdfe4f2, 0xe9dcc4, 0xd9e8dc][e.id % 4];
+      // enemies wear a warm, bright tint: complementary to the green ground and clearly lighter than it
+      const tint = e.isPlayer ? 0xffffff : [0xffa15c, 0xff8a4c, 0xf59a6e, 0xffb877][e.id % 4];
       body.material.color.setHex(tint);
     }
     const mixer = new THREE.AnimationMixer(root);
