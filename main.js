@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=33';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=33';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=33';
-import { GLTFLoader } from './GLTFLoader.js?v=33';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=33';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=33';
+import * as THREE from './three.module.min.js?v=34';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=34';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=34';
+import { GLTFLoader } from './GLTFLoader.js?v=34';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=34';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=34';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -101,7 +101,7 @@ function groundTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#57683e';
+  g.fillStyle = '#5d6a44';
   g.fillRect(0, 0, S, S);
   // soft dirt patches
   for (let i = 0; i < 60; i++) {
@@ -144,11 +144,11 @@ function groundOverlayTexture() {
   c.width = c.height = S;
   const g = c.getContext('2d');
   g.clearRect(0, 0, S, S);
-  for (let i = 0; i < 90; i++) {
-    const x = Math.random() * S, y = Math.random() * S, r = 40 + Math.random() * 170;
+  for (let i = 0; i < 46; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 50 + Math.random() * 130;
     const dry = Math.random() < 0.5;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, dry ? 'rgba(146,128,88,0.34)' : 'rgba(58,74,42,0.30)');
+    grad.addColorStop(0, dry ? 'rgba(150,136,96,0.16)' : 'rgba(66,84,48,0.13)');
     grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
@@ -171,7 +171,7 @@ scene.add(ground);
 const groundOverlay = new THREE.Mesh(
   new THREE.PlaneGeometry(WORLD * 3, WORLD * 3),
   new THREE.MeshLambertMaterial({
-    map: groundOverlayTexture(), transparent: true, depthWrite: false,
+    map: groundOverlayTexture(), transparent: true, depthWrite: false, opacity: 0.75,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   })
 );
