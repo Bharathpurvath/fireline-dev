@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=35';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=35';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=35';
-import { GLTFLoader } from './GLTFLoader.js?v=35';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=35';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=35';
+import * as THREE from './three.module.min.js?v=36';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=36';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=36';
+import { GLTFLoader } from './GLTFLoader.js?v=36';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=36';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=36';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -94,6 +94,19 @@ const skyDome = new THREE.Mesh(
 skyDome.renderOrder = -1;
 scene.add(skyDome);
 
+// draw a radial blob wrapped across the tile edges, so the repeated tile has no seam
+function wrapBlob(g, S, x, y, r, c0, c1) {
+  const xs = x < r ? [0, S] : x > S - r ? [0, -S] : [0];
+  const ys = y < r ? [0, S] : y > S - r ? [0, -S] : [0];
+  for (const dx of xs) for (const dy of ys) {
+    const grad = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+    grad.addColorStop(0, c0);
+    grad.addColorStop(1, c1);
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x + dx, y + dy, r, 0, Math.PI * 2); g.fill();
+  }
+}
+
 // ---------------------------------------------------------------- ground
 // fine scale: grass grain and dirt, tiled every ~34m
 function groundTexture() {
@@ -106,21 +119,13 @@ function groundTexture() {
   // soft dirt patches
   for (let i = 0; i < 60; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 150;
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, 'rgba(112,98,70,0.30)');
-    grad.addColorStop(1, 'rgba(112,98,70,0)');
-    g.fillStyle = grad;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    wrapBlob(g, S, x, y, r, 'rgba(112,98,70,0.30)', 'rgba(112,98,70,0)');
   }
   // patches of lusher and drier grass
   for (let i = 0; i < 40; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 24 + Math.random() * 90;
     const lush = Math.random() < 0.5;
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, lush ? 'rgba(84,110,58,0.34)' : 'rgba(132,128,84,0.26)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grad;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    wrapBlob(g, S, x, y, r, lush ? 'rgba(84,110,58,0.34)' : 'rgba(132,128,84,0.26)', 'rgba(0,0,0,0)');
   }
   // grass grain
   for (let i = 0; i < 26000; i++) {
@@ -147,15 +152,13 @@ function groundOverlayTexture() {
   for (let i = 0; i < 46; i++) {
     const x = Math.random() * S, y = Math.random() * S, r = 50 + Math.random() * 130;
     const dry = Math.random() < 0.5;
-    const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, dry ? 'rgba(150,136,96,0.16)' : 'rgba(66,84,48,0.13)');
-    grad.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = grad;
-    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+    wrapBlob(g, S, x, y, r, dry ? 'rgba(150,136,96,0.16)' : 'rgba(66,84,48,0.13)', 'rgba(0,0,0,0)');
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set((WORLD * 3) / 220, (WORLD * 3) / 220);
+  tex.center.set(0.5, 0.5);
+  tex.rotation = Math.PI / 6;   // 30 deg, so any residual seam does not line up with the fine tile
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
