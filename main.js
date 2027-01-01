@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=32';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=32';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=32';
-import { GLTFLoader } from './GLTFLoader.js?v=32';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=32';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=32';
+import * as THREE from './three.module.min.js?v=33';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=33';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=33';
+import { GLTFLoader } from './GLTFLoader.js?v=33';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=33';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=33';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -95,34 +95,68 @@ skyDome.renderOrder = -1;
 scene.add(skyDome);
 
 // ---------------------------------------------------------------- ground
+// fine scale: grass grain and dirt, tiled every ~34m
 function groundTexture() {
-  const S = 512;
+  const S = 1024;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d');
-  g.fillStyle = '#5d6a44';
+  g.fillStyle = '#57683e';
   g.fillRect(0, 0, S, S);
   // soft dirt patches
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * S, y = Math.random() * S, r = 18 + Math.random() * 70;
+  for (let i = 0; i < 60; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 30 + Math.random() * 150;
     const grad = g.createRadialGradient(x, y, 0, x, y, r);
-    grad.addColorStop(0, 'rgba(108,96,72,0.26)');
-    grad.addColorStop(1, 'rgba(108,96,72,0)');
+    grad.addColorStop(0, 'rgba(112,98,70,0.30)');
+    grad.addColorStop(1, 'rgba(112,98,70,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  // patches of lusher and drier grass
+  for (let i = 0; i < 40; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 24 + Math.random() * 90;
+    const lush = Math.random() < 0.5;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, lush ? 'rgba(84,110,58,0.34)' : 'rgba(132,128,84,0.26)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = grad;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
   // grass grain
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < 26000; i++) {
     const x = Math.random() * S, y = Math.random() * S;
     const v = Math.random();
-    g.fillStyle = v < 0.42 ? 'rgba(74,86,56,0.5)' : v < 0.78 ? 'rgba(104,112,74,0.42)' : 'rgba(126,126,88,0.3)';
-    g.fillRect(x, y, 1 + Math.random() * 3, 1 + Math.random() * 4);
+    g.fillStyle = v < 0.40 ? 'rgba(64,78,46,0.45)' : v < 0.74 ? 'rgba(104,118,68,0.38)' : 'rgba(136,134,88,0.26)';
+    g.fillRect(x, y, 1 + Math.random() * 2, 1 + Math.random() * 5);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set((WORLD * 3) / 26, (WORLD * 3) / 26);
+  tex.repeat.set((WORLD * 3) / 34, (WORLD * 3) / 34);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+
+// coarse scale: broad dry/dark patches over the whole map, so the tiling does not read
+function groundOverlayTexture() {
+  const S = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = S;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, S, S);
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * S, y = Math.random() * S, r = 40 + Math.random() * 170;
+    const dry = Math.random() < 0.5;
+    const grad = g.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, dry ? 'rgba(146,128,88,0.34)' : 'rgba(58,74,42,0.30)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set((WORLD * 3) / 220, (WORLD * 3) / 220);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
@@ -133,6 +167,17 @@ const ground = new THREE.Mesh(
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
+
+const groundOverlay = new THREE.Mesh(
+  new THREE.PlaneGeometry(WORLD * 3, WORLD * 3),
+  new THREE.MeshLambertMaterial({
+    map: groundOverlayTexture(), transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  })
+);
+groundOverlay.rotation.x = -Math.PI / 2;
+groundOverlay.position.y = 0.012;
+scene.add(groundOverlay);
 
 // ---------------------------------------------------------------- props (instanced)
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
