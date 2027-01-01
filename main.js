@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=57';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=57';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=57';
-import { GLTFLoader } from './GLTFLoader.js?v=57';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=57';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=57';
+import * as THREE from './three.module.min.js?v=58';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=58';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=58';
+import { GLTFLoader } from './GLTFLoader.js?v=58';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=58';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=58';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -117,9 +117,11 @@ function buildHorizon() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  const ring = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x4e6b52, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x5d7a5f, side: THREE.DoubleSide }));
   ring.frustumCulled = false;
+  ring.userData.horizon = true;
   scene.add(ring);
+  horizonMesh = ring;
 }
 buildHorizon();
 
@@ -223,6 +225,7 @@ const col = new THREE.Color();
 
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
 let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
+var horizonMesh = null;   // the distant treeline; follows the camera so it stays distant
 const lootByKind = {};   // kind -> { mesh, cap }
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
@@ -1542,6 +1545,7 @@ function frame(now) {
     updateCamera(match, dt, alpha);
     updateHud(match);
     skyDome.position.copy(camera.position);
+    if (horizonMesh) horizonMesh.position.set(camera.position.x, 0, camera.position.z);
     sun.position.set(match.player.x + 46, 78, match.player.z + 30);
     sun.target.position.set(match.player.x, 0, match.player.z);
     sun.target.updateMatrixWorld();
