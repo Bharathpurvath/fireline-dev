@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=46';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=46';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=46';
-import { GLTFLoader } from './GLTFLoader.js?v=46';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=46';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=46';
+import * as THREE from './three.module.min.js?v=47';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=47';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=47';
+import { GLTFLoader } from './GLTFLoader.js?v=47';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=47';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=47';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -193,6 +193,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
+const lootByKind = {};   // kind -> { mesh, cap }
 let shadowMesh = null, ringMesh = null, glooMesh = null;
 const MAX_GLOO = 14;
 let charTemplate = null;
@@ -384,11 +385,38 @@ function buildProps(m) {
   rockMesh.castShadow = true;
   scene.add(rockMesh);
 
-  // loot
-  lootMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), matWhite(), m.loot.length);
-  m.loot.forEach((it, i) => lootMesh.setColorAt(i, col.setHex(lootColor(it))));
-  if (lootMesh.instanceColor) lootMesh.instanceColor.needsUpdate = true;
-  scene.add(lootMesh);
+  // loot: a recognisable shape per pickup instead of one cube for everything
+  const boxAt = (w, h, d, x, y, z) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
+  const gunGeo = mergeGeometries([
+    boxAt(0.66, 0.13, 0.15, 0, 0, 0),
+    boxAt(0.30, 0.07, 0.08, 0.44, 0.02, 0),
+    boxAt(0.10, 0.19, 0.11, -0.16, -0.13, 0),
+  ], false) || new THREE.BoxGeometry(0.46, 0.46, 0.46);
+  const crateGeo = mergeGeometries([
+    boxAt(0.52, 0.32, 0.38, 0, 0, 0),
+    boxAt(0.56, 0.06, 0.42, 0, 0.19, 0),
+    boxAt(0.10, 0.05, 0.10, 0, 0.23, 0),
+  ], false) || new THREE.BoxGeometry(0.46, 0.46, 0.46);
+  const medGeo = mergeGeometries([
+    boxAt(0.46, 0.28, 0.32, 0, 0, 0),
+    boxAt(0.14, 0.04, 0.06, 0, 0.15, 0.02),
+  ], false) || new THREE.BoxGeometry(0.46, 0.46, 0.46);
+  const glooGeo = boxAt(0.42, 0.42, 0.42, 0, 0, 0);
+  const capOf = (kind) => m.loot.filter((it) => it.kind === kind).length + 40;
+  const mkLoot = (kind, geo) => {
+    const cap = capOf(kind);
+    const mesh = new THREE.InstancedMesh(geo, matWhite(), cap);
+    mesh.count = 0;
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    lootByKind[kind] = { mesh, cap };
+    return mesh;
+  };
+  lootMesh = mkLoot('weapon', gunGeo);
+  mkLoot('ammo', crateGeo);
+  mkLoot('medkit', medGeo);
+  mkLoot('gloo', glooGeo);
+  mkLoot('other', new THREE.BoxGeometry(0.46, 0.46, 0.46));
 
   // gloo walls: deployable cover, player and bots
   glooMesh = new THREE.InstancedMesh(boxGeo, new THREE.MeshLambertMaterial({ color: 0xff8fc4, transparent: true, opacity: 0.92 }), MAX_GLOO);
@@ -757,7 +785,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, facadeWin, facadeDoor, facadeSign]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, facadeWin, facadeDoor, facadeSign, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
@@ -1105,16 +1133,28 @@ function syncWorld(m, alpha, dt = 0.016) {
   }
   syncChars(m, alpha, dt);
 
-  // loot
-  m.loot.forEach((it, i) => {
+  // loot: one slot per kind, so each pickup draws its own shape
+  const slot = {};
+  for (const it of m.loot) {
+    const kind = lootByKind[it.kind] ? it.kind : 'other';
+    const bucket = lootByKind[kind];
+    if (!bucket || slot[kind] >= bucket.cap) continue;
     const s = it.taken ? 0 : 1;
     const bob = it.taken ? 0 : Math.sin(performance.now() * 0.003 + it.bob) * 0.09;
     tmpQ.setFromAxisAngle(UP, performance.now() * 0.0012 + it.bob);
-    tmpV.set(it.x, 0.65 + bob, it.z); tmpS.set(s, s, s);
+    tmpV.set(it.x, 0.62 + bob, it.z);
+    tmpS.set(s, s, s);
     tmpMat.compose(tmpV, tmpQ, tmpS);
-    lootMesh.setMatrixAt(i, tmpMat);
-  });
-  lootMesh.instanceMatrix.needsUpdate = true;
+    bucket.mesh.setMatrixAt(slot[kind], tmpMat);
+    bucket.mesh.setColorAt(slot[kind], col.setHex(lootColor(it)));
+    slot[kind]++;
+  }
+  for (const kind in lootByKind) {
+    const bucket = lootByKind[kind];
+    bucket.mesh.count = slot[kind] || 0;
+    bucket.mesh.instanceMatrix.needsUpdate = true;
+    if (bucket.mesh.instanceColor) bucket.mesh.instanceColor.needsUpdate = true;
+  }
 
   // zone
   const z = m.zone;
