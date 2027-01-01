@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=56';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=56';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=56';
-import { GLTFLoader } from './GLTFLoader.js?v=56';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=56';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=56';
+import * as THREE from './three.module.min.js?v=57';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=57';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=57';
+import { GLTFLoader } from './GLTFLoader.js?v=57';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=57';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=57';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -569,8 +569,8 @@ function buildProps(m) {
   // ground markers: shadow blob + team ring under every player
   const n = m.entities.length;
   shadowMesh = new THREE.InstancedMesh(new THREE.CircleGeometry(0.62, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24, depthWrite: false }), n);
-  ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.58, 0.80, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }), n);
-  m.entities.forEach((e, i) => ringMesh.setColorAt(i, col.setHex(e.isPlayer ? 0x2ec4f0 : 0xff4d5e)));
+  ringMesh = new THREE.InstancedMesh(new THREE.RingGeometry(0.64, 0.79, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), n);
+  m.entities.forEach((e, i) => ringMesh.setColorAt(i, col.setHex(e.isPlayer ? 0x3fc9ef : 0xff6f7c)));
   if (ringMesh.instanceColor) ringMesh.instanceColor.needsUpdate = true;
   for (const mesh of [shadowMesh, ringMesh]) {
     mesh.frustumCulled = false;
