@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=72';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=72';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=72';
-import { GLTFLoader } from './GLTFLoader.js?v=72';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=72';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=72';
+import * as THREE from './three.module.min.js?v=73';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=73';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=73';
+import { GLTFLoader } from './GLTFLoader.js?v=73';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=73';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=73';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -348,8 +348,9 @@ function buildFacades(m) {
     if (o.h < 3.2) continue;
     // floor lines sit between the window rows, never across them: rows start at firstY and
     // step 2.4m, and a window frame reaches 0.69m below its centre
+    // no band at the base: it ran straight across the doorway, which is the same bug as the
+    // ledges across the windows. Floor lines only, and only between the window rows.
     const firstY = o.h < 4.4 ? Math.max(1.05, o.h * 0.42) : 2.0;
-    bands.push({ x: o.x, y: 0.42, z: o.z, w: o.w, d: o.d });
     for (let y = firstY - 0.86; y < o.h - 0.6; y += 2.4) {
       if (y < 0.95) continue;
       bands.push({ x: o.x, y, z: o.z, w: o.w, d: o.d });
