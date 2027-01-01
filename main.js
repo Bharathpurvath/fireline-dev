@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=73';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=73';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=73';
-import { GLTFLoader } from './GLTFLoader.js?v=73';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=73';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=73';
+import * as THREE from './three.module.min.js?v=74';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=74';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=74';
+import { GLTFLoader } from './GLTFLoader.js?v=74';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=74';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=74';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -217,6 +217,7 @@ scene.add(groundOverlay);
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 const matWhite = () => new THREE.MeshLambertMaterial({ color: 0xffffff });
 const tmpMat = new THREE.Matrix4();
+const lootMat = new THREE.Matrix4();
 const tmpQ = new THREE.Quaternion();
 const tmpV = new THREE.Vector3();
 const tmpS = new THREE.Vector3();
@@ -1550,6 +1551,7 @@ function syncWorld(m, alpha, dt = 0.016) {
     tmpS.set(s, s, s);
     tmpMat.compose(tmpV, tmpQ, tmpS);
     bucket.mesh.setMatrixAt(slot[kind], tmpMat);
+    lootMat.copy(tmpMat);
     bucket.mesh.setColorAt(slot[kind], col.setHex(lootColor(it)));
     if (lootShadowMesh && lootIdx < lootShadowMesh.instanceMatrix.count) {
       tmpQ.identity();
@@ -1561,7 +1563,7 @@ function syncWorld(m, alpha, dt = 0.016) {
     }
     if (kind === 'medkit' && medCrossMesh && slot[kind] < medCrossMesh.instanceMatrix.count) {
       tmpMat.compose(tmpV, tmpQ, tmpS);
-      medCrossMesh.setMatrixAt(slot[kind], tmpMat);
+      medCrossMesh.setMatrixAt(slot[kind], lootMat);
     }
     slot[kind]++;
   }
