@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=48';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=48';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=48';
-import { GLTFLoader } from './GLTFLoader.js?v=48';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=48';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=48';
+import * as THREE from './three.module.min.js?v=49';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=49';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=49';
+import { GLTFLoader } from './GLTFLoader.js?v=49';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=49';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=49';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1142,6 +1142,7 @@ function syncWorld(m, alpha, dt = 0.016) {
 
   // loot: one slot per kind, so each pickup draws its own shape
   const slot = {};
+  for (const k in lootByKind) slot[k] = 0;
   for (const it of m.loot) {
     const kind = lootByKind[it.kind] ? it.kind : 'other';
     const bucket = lootByKind[kind];
