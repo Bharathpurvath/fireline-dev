@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=52';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=52';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=52';
-import { GLTFLoader } from './GLTFLoader.js?v=52';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=52';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=52';
+import * as THREE from './three.module.min.js?v=53';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=53';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=53';
+import { GLTFLoader } from './GLTFLoader.js?v=53';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=53';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=53';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -486,14 +486,22 @@ function buildProps(m) {
   // grass tufts: two crossed blades per instance; a tuft inside a building is fully enclosed,
   // so no collision test is needed
   const rndT = mulberry32(4242);
-  const TUFT_N = 1400;
+  const TUFT_N = 1200;
+  // each tuft is four tapered blades, so the silhouette is pointed like grass instead of a flat card
+  const blade = (dx, dz, tilt, h) => {
+    const g = new THREE.ConeGeometry(0.05, h, 3);
+    g.translate(0, h / 2, 0);
+    g.rotateZ(tilt);
+    g.rotateY(dx * 2.1 + dz * 0.7);
+    g.translate(dx * 0.11, 0, dz * 0.11);
+    return g;
+  };
   const tuftGeo = mergeGeometries([
-    new THREE.PlaneGeometry(0.38, 0.44).translate(0, 0.22, 0),
-    new THREE.PlaneGeometry(0.38, 0.44).rotateY(Math.PI / 2).translate(0, 0.22, 0),
-    new THREE.PlaneGeometry(0.38, 0.44).rotateY(Math.PI / 4).translate(0, 0.22, 0),
-  ], false) || new THREE.PlaneGeometry(0.38, 0.44).translate(0, 0.22, 0);
-  tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x2a3218, side: THREE.DoubleSide }), TUFT_N);
-  const TUFT_COLS = [0x93a065, 0x9fae6e, 0x869357, 0xa8b477];
+    blade(0, 0, 0, 0.38), blade(1, 0, 0.30, 0.29),
+    blade(-1, 0, -0.26, 0.31), blade(0, 1, 0.22, 0.27),
+  ], false) || new THREE.ConeGeometry(0.05, 0.36, 3).translate(0, 0.18, 0);
+  tuftMesh = new THREE.InstancedMesh(tuftGeo, new THREE.MeshLambertMaterial({ color: 0xffffff }), TUFT_N);
+  const TUFT_COLS = [0x74823f, 0x7f8e48, 0x6b783a, 0x889550];
   for (let i = 0; i < TUFT_N; i++) {
     const x = -HALF + 20 + rndT() * (WORLD - 40);
     const z = -HALF + 20 + rndT() * (WORLD - 40);
