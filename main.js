@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=68';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=68';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=68';
-import { GLTFLoader } from './GLTFLoader.js?v=68';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=68';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=68';
+import * as THREE from './three.module.min.js?v=69';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=69';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=69';
+import { GLTFLoader } from './GLTFLoader.js?v=69';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=69';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=69';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -279,7 +279,7 @@ function buildFacades(m) {
             nx: f.n[0], nz: f.n[1], lit: m.rand() < 0.12,
           });
           frames.push({
-            x: o.x + (alongX ? t : ox * 0.994), y, z: o.z + (alongX ? oz * 0.994 : t),
+            x: o.x + (alongX ? t : ox * 0.40), y, z: o.z + (alongX ? oz * 0.40 : t),
             nx: f.n[0], nz: f.n[1],
           });
           sills.push({
@@ -1439,9 +1439,9 @@ function syncWorld(m, alpha, dt = 0.016) {
     const bucket = lootByKind[kind];
     if (!bucket || slot[kind] >= bucket.cap) continue;
     const s = it.taken ? 0 : 1;
-    const bob = it.taken ? 0 : Math.sin(performance.now() * 0.003 + it.bob) * 0.09;
+    const bob = it.taken ? 0 : Math.sin(performance.now() * 0.003 + it.bob) * 0.03;
     tmpQ.setFromAxisAngle(UP, performance.now() * 0.0012 + it.bob);
-    tmpV.set(it.x, 0.62 + bob, it.z);
+    tmpV.set(it.x, 0.17 + bob, it.z);
     tmpS.set(s, s, s);
     tmpMat.compose(tmpV, tmpQ, tmpS);
     bucket.mesh.setMatrixAt(slot[kind], tmpMat);
