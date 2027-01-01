@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=63';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=63';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=63';
-import { GLTFLoader } from './GLTFLoader.js?v=63';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=63';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=63';
+import * as THREE from './three.module.min.js?v=64';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=64';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=64';
+import { GLTFLoader } from './GLTFLoader.js?v=64';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=64';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=64';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -362,11 +362,16 @@ function buildProps(m) {
   if (obstaclesMesh.instanceColor) obstaclesMesh.instanceColor.needsUpdate = true;
   const rndR = mulberry32(31415);
   const ROCK_COLS = [0x9b998f, 0x8e8c83, 0xa5a297, 0x918f86];
-  rockBoxMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.62, 0), matWhite(), Math.max(1, boulders.length));
+  rockBoxMesh = new THREE.InstancedMesh(mergeGeometries([
+    new THREE.DodecahedronGeometry(0.62, 0),
+    new THREE.DodecahedronGeometry(0.44, 0).translate(0.30, 0.30, -0.22),
+    new THREE.DodecahedronGeometry(0.34, 0).translate(-0.34, 0.18, 0.26),
+  ], false) || new THREE.DodecahedronGeometry(0.62, 0), matWhite(), Math.max(1, boulders.length));
   boulders.forEach((o, i) => {
     tmpQ.setFromAxisAngle(UP, rndR() * 6.28);
-    tmpV.set(o.x, o.h * 0.46, o.z);
-    tmpS.set(o.w * 0.82, o.h * 0.92, o.d * 0.82);
+    // base sits below ground level so no edge shows at the grass line
+    tmpV.set(o.x, o.h * 0.34, o.z);
+    tmpS.set(o.w * 0.86, o.h * 1.0, o.d * 0.86);
     tmpMat.compose(tmpV, tmpQ, tmpS);
     rockBoxMesh.setMatrixAt(i, tmpMat);
     rockBoxMesh.setColorAt(i, col.setHex(ROCK_COLS[i % ROCK_COLS.length]));
@@ -384,14 +389,16 @@ function buildProps(m) {
   scene.add(obstaclesMesh);
 
   // a dark plinth at the base of every solid: cheap contact grounding
-  plinthMesh = new THREE.InstancedMesh(boxGeo, matWhite(), m.obstacles.length);
-  m.obstacles.forEach((o, i) => {
+  const plinthOf = m.obstacles.filter((o) => o.kind !== 'rock');
+  plinthMesh = new THREE.InstancedMesh(boxGeo, matWhite(), Math.max(1, plinthOf.length));
+  plinthOf.forEach((o, i) => {
     tmpV.set(o.x, 0.1, o.z);
     tmpS.set(o.w * 1.05, 0.2, o.d * 1.05);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
     plinthMesh.setMatrixAt(i, tmpMat);
     plinthMesh.setColorAt(i, col.setHex(PALETTE[o.kind] || PALETTE.fallback).multiplyScalar(0.45));
   });
+  plinthMesh.count = plinthOf.length;
   plinthMesh.instanceMatrix.needsUpdate = true;
   if (plinthMesh.instanceColor) plinthMesh.instanceColor.needsUpdate = true;
   plinthMesh.receiveShadow = true;
@@ -573,8 +580,8 @@ function buildProps(m) {
       const x = cx + (rndT() - 0.5) * 1.2;
       const z = cz + (rndT() - 0.5) * 1.2;
       const sc = 0.62 + rndT() * 0.62;
-      tmpQ.setFromAxisAngle(UP, rndT() * 6.28);
-      tmpV.set(x, 0, z); tmpS.set(sc, sc * (0.8 + rndT() * 0.5), sc);
+      tmpQ.setFromEuler(new THREE.Euler((rndT() - 0.5) * 0.5, rndT() * 6.28, (rndT() - 0.5) * 0.5));
+      tmpV.set(x, 0, z); tmpS.set(sc * (0.85 + rndT() * 0.3), sc * (0.7 + rndT() * 0.8), sc);
       tmpMat.compose(tmpV, tmpQ, tmpS);
       tuftMesh.setMatrixAt(tn, tmpMat);
       tuftMesh.setColorAt(tn, col.setHex(TUFT_COLS[tn % TUFT_COLS.length]));
@@ -626,9 +633,9 @@ function buildProps(m) {
   // so a cross inside that geometry would come out teal with the box
   const crossCap = capOf('medkit');
   medCrossMesh = new THREE.InstancedMesh(mergeGeometries([
-    new THREE.BoxGeometry(0.26, 0.02, 0.075),
-    new THREE.BoxGeometry(0.075, 0.02, 0.26),
-  ], false) || new THREE.BoxGeometry(0.26, 0.02, 0.26), new THREE.MeshLambertMaterial({ color: 0xf4f6f4 }), crossCap);
+    new THREE.BoxGeometry(0.34, 0.03, 0.10),
+    new THREE.BoxGeometry(0.10, 0.03, 0.28),
+  ], false) || new THREE.BoxGeometry(0.34, 0.03, 0.28), new THREE.MeshLambertMaterial({ color: 0xf6f8f6 }), crossCap);
   medCrossMesh.count = 0;
   medCrossMesh.frustumCulled = false;
   scene.add(medCrossMesh);
@@ -1377,10 +1384,10 @@ function syncWorld(m, alpha, dt = 0.016) {
     bucket.mesh.setMatrixAt(slot[kind], tmpMat);
     bucket.mesh.setColorAt(slot[kind], col.setHex(lootColor(it)));
     if (kind === 'medkit' && medCrossMesh && slot[kind] < medCrossMesh.instanceMatrix.count) {
-      tmpV.y += 0.152 * s;
+      tmpV.y += 0.168 * s;
       tmpMat.compose(tmpV, tmpQ, tmpS);
       medCrossMesh.setMatrixAt(slot[kind], tmpMat);
-      tmpV.y -= 0.152 * s;
+      tmpV.y -= 0.168 * s;
     }
     slot[kind]++;
   }
