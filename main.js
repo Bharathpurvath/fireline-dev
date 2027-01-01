@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=28';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=28';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=28';
-import { GLTFLoader } from './GLTFLoader.js?v=28';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=28';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=28';
+import * as THREE from './three.module.min.js?v=29';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt } from './sim.js?v=29';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=29';
+import { GLTFLoader } from './GLTFLoader.js?v=29';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=29';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=29';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -41,21 +41,21 @@ const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').mat
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
 const SKY = 0xc9d6dc;
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 55, 230);
+scene.fog = new THREE.Fog(SKY, 90, 230);
 
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 1600);
 
-scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x4a5238, 1.0));
+scene.add(new THREE.HemisphereLight(0xa9c6ff, 0x8a8a72, 2.2));
 const sun = new THREE.DirectionalLight(0xffe8c8, 2.0);
 sun.position.set(70, 120, 40);
 sun.castShadow = true;
