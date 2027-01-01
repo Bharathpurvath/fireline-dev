@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=65';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=65';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=65';
-import { GLTFLoader } from './GLTFLoader.js?v=65';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=65';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=65';
+import * as THREE from './three.module.min.js?v=66';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=66';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=66';
+import { GLTFLoader } from './GLTFLoader.js?v=66';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=66';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=66';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -409,9 +409,14 @@ function buildProps(m) {
   const rockGeo = (() => {
     const g = new THREE.IcosahedronGeometry(0.62, 1);
     const pos = g.attributes.position;
+    // the icosahedron is non-indexed, so the same corner appears in several triangles: jitter each
+    // unique corner once and reuse it, or the surface tears into spikes
+    const seen = new Map();
     for (let i = 0; i < pos.count; i++) {
-      const f = 0.80 + rndRJ() * 0.42;
-      pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f * (0.82 + rndRJ() * 0.3), pos.getZ(i) * f);
+      const key = pos.getX(i).toFixed(3) + ',' + pos.getY(i).toFixed(3) + ',' + pos.getZ(i).toFixed(3);
+      let f = seen.get(key);
+      if (f === undefined) { f = [0.86 + rndRJ() * 0.28, 0.84 + rndRJ() * 0.3]; seen.set(key, f); }
+      pos.setXYZ(i, pos.getX(i) * f[0], pos.getY(i) * f[0] * f[1], pos.getZ(i) * f[0]);
     }
     pos.needsUpdate = true;
     g.computeVertexNormals();
