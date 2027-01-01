@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=62';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=62';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=62';
-import { GLTFLoader } from './GLTFLoader.js?v=62';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=62';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=62';
+import * as THREE from './three.module.min.js?v=63';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=63';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=63';
+import { GLTFLoader } from './GLTFLoader.js?v=63';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=63';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=63';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -223,7 +223,7 @@ const tmpS = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
-let rockBoxMesh = null;
+let rockBoxMesh = null, medCrossMesh = null;
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
 let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
 var horizonMesh;   // the distant treeline; follows the camera so it stays distant. No initialiser:
@@ -265,12 +265,15 @@ function buildFacades(m) {
       const step = usable / cols;
       const ox = alongX ? 0 : f.n[0] * (o.w / 2 + 0.05);
       const oz = alongX ? f.n[1] * (o.d / 2 + 0.05) : 0;
+      const hasDoor = (f.n[0] === -1 || f.n[1] === -1) && o.h >= 3.0 && f.width >= 3.0;
       const firstY = o.h < 4.4 ? Math.max(1.05, o.h * 0.42) : 2.0;
       for (let fi = 0; fi < 4; fi++) {
         const y = firstY + fi * 2.4;
         if (y + 0.6 > o.h - 0.3) break;
         for (let ci = 0; ci < cols; ci++) {
           const t = -f.width / 2 + 1.1 + step * (ci + 0.5);
+          // leave the doorway clear on the ground floor: the team asked for the crowding to go
+          if (hasDoor && fi === 0 && Math.abs(t) < 1.8) continue;
           wins.push({
             x: o.x + (alongX ? t : ox), y, z: o.z + (alongX ? oz : t),
             nx: f.n[0], nz: f.n[1], lit: m.rand() < 0.12,
@@ -278,7 +281,7 @@ function buildFacades(m) {
         }
       }
       // door and sign only on the shaded faces, which is where the player usually looks
-      if ((f.n[0] === -1 || f.n[1] === -1) && o.h >= 3.0 && f.width >= 3.0) {
+      if (hasDoor) {
         doors.push({ x: o.x + (alongX ? 0 : ox * 1.004), y: 1.15, z: o.z + (alongX ? oz * 1.004 : 0), nx: f.n[0], nz: f.n[1] });
         signs.push({
           x: o.x + (alongX ? 0 : ox * 1.01), y: 2.85, z: o.z + (alongX ? oz * 1.01 : 0),
@@ -619,6 +622,16 @@ function buildProps(m) {
   lootMesh = mkLoot('weapon', gunGeo);
   mkLoot('ammo', crateGeo);
   mkLoot('medkit', medGeo);
+  // a bold white cross on the lid, on its own white material: the loot mesh tints every instance,
+  // so a cross inside that geometry would come out teal with the box
+  const crossCap = capOf('medkit');
+  medCrossMesh = new THREE.InstancedMesh(mergeGeometries([
+    new THREE.BoxGeometry(0.26, 0.02, 0.075),
+    new THREE.BoxGeometry(0.075, 0.02, 0.26),
+  ], false) || new THREE.BoxGeometry(0.26, 0.02, 0.26), new THREE.MeshLambertMaterial({ color: 0xf4f6f4 }), crossCap);
+  medCrossMesh.count = 0;
+  medCrossMesh.frustumCulled = false;
+  scene.add(medCrossMesh);
   mkLoot('armor', armorGeo);
   mkLoot('gloo', glooGeo);
   mkLoot('other', new THREE.BoxGeometry(0.46, 0.46, 0.46));
@@ -1000,7 +1013,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, rockBoxMesh, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, rockBoxMesh, medCrossMesh, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
@@ -1363,7 +1376,17 @@ function syncWorld(m, alpha, dt = 0.016) {
     tmpMat.compose(tmpV, tmpQ, tmpS);
     bucket.mesh.setMatrixAt(slot[kind], tmpMat);
     bucket.mesh.setColorAt(slot[kind], col.setHex(lootColor(it)));
+    if (kind === 'medkit' && medCrossMesh && slot[kind] < medCrossMesh.instanceMatrix.count) {
+      tmpV.y += 0.152 * s;
+      tmpMat.compose(tmpV, tmpQ, tmpS);
+      medCrossMesh.setMatrixAt(slot[kind], tmpMat);
+      tmpV.y -= 0.152 * s;
+    }
     slot[kind]++;
+  }
+  if (medCrossMesh) {
+    medCrossMesh.count = slot.medkit || 0;
+    medCrossMesh.instanceMatrix.needsUpdate = true;
   }
   for (const kind in lootByKind) {
     const bucket = lootByKind[kind];
