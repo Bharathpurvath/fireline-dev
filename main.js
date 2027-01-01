@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=60';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=60';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=60';
-import { GLTFLoader } from './GLTFLoader.js?v=60';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=60';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=60';
+import * as THREE from './three.module.min.js?v=61';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=61';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=61';
+import { GLTFLoader } from './GLTFLoader.js?v=61';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=61';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=61';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -223,6 +223,7 @@ const tmpS = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const col = new THREE.Color();
 
+let rockBoxMesh = null;
 let obstaclesMesh = null, treesTrunk = null, treesLeaf = null, lootMesh = null, bushMesh = null, rockMesh = null, plinthMesh = null;
 let clutterBar = null, clutterPal = null, clutterCrate = null, tuftMesh = null;
 var horizonMesh;   // the distant treeline; follows the camera so it stays distant. No initialiser:
@@ -250,7 +251,7 @@ const SIGN_COLORS = [0xb4553f, 0x3f6b8a, 0x8a6b3f, 0x5a7a4a, 0x8a4a6a];
 function buildFacades(m) {
   const wins = [], doors = [], signs = [];
   for (const o of m.obstacles) {
-    if (o.kind === 'rock' || o.kind === 'bund') continue;
+    if (o.kind !== 'building' && o.kind !== 'container' && o.kind !== 'stall' && o.kind !== 'temple') continue;
     if (o.h < 2.4 || o.w < 2.4 || o.d < 2.4) continue;
     const faces = [
       { n: [0, -1], width: o.w }, { n: [0, 1], width: o.w },
@@ -342,15 +343,37 @@ function buildFacades(m) {
 }
 
 function buildProps(m) {
-  // obstacles
-  obstaclesMesh = new THREE.InstancedMesh(boxGeo, matWhite(), m.obstacles.length);
-  m.obstacles.forEach((o, i) => {
+  // obstacles. Rocks are boulders: a flat grey box of a "rock" was the biggest remaining toy tell,
+  // so they get an irregular polyhedron instead. Collision still uses the box in sim.js.
+  const boxes = m.obstacles.filter((o) => o.kind !== 'rock');
+  const boulders = m.obstacles.filter((o) => o.kind === 'rock');
+  obstaclesMesh = new THREE.InstancedMesh(boxGeo, matWhite(), Math.max(1, boxes.length));
+  boxes.forEach((o, i) => {
     tmpV.set(o.x, o.h / 2, o.z);
     tmpS.set(o.w, o.h, o.d);
     tmpMat.compose(tmpV, tmpQ.identity(), tmpS);
     obstaclesMesh.setMatrixAt(i, tmpMat);
     obstaclesMesh.setColorAt(i, col.setHex(PALETTE[o.kind] || PALETTE.fallback));
   });
+  obstaclesMesh.count = boxes.length;
+  if (obstaclesMesh.instanceColor) obstaclesMesh.instanceColor.needsUpdate = true;
+  const rndR = mulberry32(31415);
+  const ROCK_COLS = [0x9b998f, 0x8e8c83, 0xa5a297, 0x918f86];
+  rockBoxMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.62, 0), matWhite(), Math.max(1, boulders.length));
+  boulders.forEach((o, i) => {
+    tmpQ.setFromAxisAngle(UP, rndR() * 6.28);
+    tmpV.set(o.x, o.h * 0.46, o.z);
+    tmpS.set(o.w * 0.82, o.h * 0.92, o.d * 0.82);
+    tmpMat.compose(tmpV, tmpQ, tmpS);
+    rockBoxMesh.setMatrixAt(i, tmpMat);
+    rockBoxMesh.setColorAt(i, col.setHex(ROCK_COLS[i % ROCK_COLS.length]));
+  });
+  rockBoxMesh.count = boulders.length;
+  rockBoxMesh.instanceMatrix.needsUpdate = true;
+  if (rockBoxMesh.instanceColor) rockBoxMesh.instanceColor.needsUpdate = true;
+  rockBoxMesh.castShadow = true;
+  rockBoxMesh.receiveShadow = true;
+  scene.add(rockBoxMesh);
   obstaclesMesh.instanceMatrix.needsUpdate = true;
   if (obstaclesMesh.instanceColor) obstaclesMesh.instanceColor.needsUpdate = true;
   obstaclesMesh.castShadow = true;
@@ -958,7 +981,7 @@ function lootColor(it) {
 
 function clearScene() {
   clearChars();
-  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
+  for (const obj of [obstaclesMesh, treesTrunk, treesLeaf, lootMesh, shadowMesh, ringMesh, glooMesh, zoneWall, zoneRing, nextRing, tracerLines, bushMesh, rockMesh, plinthMesh, clutterBar, clutterPal, clutterCrate, tuftMesh, rockBoxMesh, facadeWin, facadeDoor, facadeSign, capMesh, ...Object.values(lootByKind).map((k) => k.mesh)]) {
     if (obj) { scene.remove(obj); if (obj.geometry !== boxGeo) obj.geometry.dispose(); }
   }
 }
