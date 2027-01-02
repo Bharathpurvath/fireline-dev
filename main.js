@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=75';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=75';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=75';
-import { GLTFLoader } from './GLTFLoader.js?v=75';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=75';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=75';
+import * as THREE from './three.module.min.js?v=76';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=76';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=76';
+import { GLTFLoader } from './GLTFLoader.js?v=76';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=76';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=76';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -730,10 +730,11 @@ function buildProps(m) {
   // a few blades against each boulder so it sits in the grass instead of on it: clumps of 4-6,
   // half of them close enough to the stone to overlap its contact line
   for (const o of boulders) {
-    const n = 4 + Math.floor(rndT() * 3);
+    const n = 9 + Math.floor(rndT() * 5);
     const a0 = rndT() * 6.28;
     for (let k = 0; k < n && tn < TUFT_N; k++) {
-      const ang = a0 + (rndT() - 0.5) * 1.6;
+      // all the way round the stone, not one arc: from any camera angle some of the clump shows
+      const ang = a0 + (k / n) * 6.28 + (rndT() - 0.5) * 0.5;
       const rr = Math.max(o.w, o.d) * 0.44 + (rndT() - 0.35) * 0.24;
       const sc = 0.85 + rndT() * 0.55;
       tmpQ.setFromEuler(new THREE.Euler((rndT() - 0.5) * 0.4, rndT() * 6.28, (rndT() - 0.5) * 0.4));
