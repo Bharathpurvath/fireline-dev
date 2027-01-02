@@ -1238,6 +1238,19 @@ const keys = Object.create(null);
 const touch = { stickId: null, stickX: 0, stickY: 0, originX: 0, originY: 0, fire: false, lookId: null, lastX: 0, lastY: 0 };
 let mouseFire = false;
 let wantReload = false, wantHeal = false;
+
+// aim toggle - tap to aim, no scope overlay. Field of view and look speed both
+// drop to 70% of normal, eased in quickly so the zoom reads as a snap not a drift.
+let aiming = false, aimMix = 0, baseFov = 62;
+const AIM_FOV_RATIO = 0.70;
+const AIM_LOOK_RATIO = 0.70;
+const AIM_EASE = 14;
+function lookScale() { return 1 - (1 - AIM_LOOK_RATIO) * aimMix; }
+function paintAim() {
+  if (!touchUI) return;
+  touchUI.aim.style.background = aiming ? 'rgba(255,209,102,.85)' : 'rgba(20,30,40,.62)';
+  touchUI.aim.style.color = aiming ? '#20242c' : '#ffe9a8';
+}
 let wantJump = false, wantCrouch = false, wantProne = false, wantStand = false, wantGloo = false;
 let prevBullets = 0, lastHitMarker = 0, zoneWarned = false;
 let frameAvg = 16, pixelRatioStep = 0;
@@ -1255,6 +1268,7 @@ function buildTouchUI() {
       <div id="stickknob" style="position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(255,255,255,.42);"></div>
     </div>
     <button id="firebtn" style="position:absolute;right:16px;bottom:calc(26px + var(--pad));width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,107,61,.55);color:#fff;font:800 15px/1 system-ui;letter-spacing:.1em;pointer-events:auto;touch-action:none;">FIRE</button>
+    <button id="aimbtn" style="position:absolute;right:16px;bottom:calc(196px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe9a8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">AIM</button>
     <button id="medbtn" style="position:absolute;right:16px;bottom:calc(128px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#c9f7d8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">MED<br><span id="medcount">0</span></button>
     <button id="reloadbtn" style="position:absolute;right:82px;bottom:calc(150px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#cfe6ff;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">RELOAD</button>
     <button id="jumpbtn" style="position:absolute;right:82px;bottom:calc(88px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe6c9;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">JUMP</button>
@@ -1266,6 +1280,7 @@ function buildTouchUI() {
     base: wrap.querySelector('#stickbase'),
     knob: wrap.querySelector('#stickknob'),
     fire: wrap.querySelector('#firebtn'),
+    aim: wrap.querySelector('#aimbtn'),
     med: wrap.querySelector('#medbtn'),
     reload: wrap.querySelector('#reloadbtn'),
     jump: wrap.querySelector('#jumpbtn'),
@@ -1287,6 +1302,7 @@ if (touchUI) {
   touchUI.fire.addEventListener('pointerleave', fireUp);
   touchUI.med.addEventListener('pointerdown', (e) => { e.preventDefault(); wantHeal = true; });
   touchUI.reload.addEventListener('pointerdown', (e) => { e.preventDefault(); wantReload = true; });
+  touchUI.aim.addEventListener('pointerdown', (e) => { e.preventDefault(); aiming = !aiming; paintAim(); });
   touchUI.jump.addEventListener('pointerdown', (e) => { e.preventDefault(); wantJump = true; });
   touchUI.gloo.addEventListener('pointerdown', (e) => { e.preventDefault(); wantGloo = true; });
   touchUI.stance.addEventListener('pointerdown', (e) => {
@@ -1348,8 +1364,8 @@ canvas.addEventListener('pointerdown', (e) => {
 
 canvas.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'mouse' && document.pointerLockElement) {
-    look.yaw -= e.movementX * 0.0022;
-    look.pitch = Math.max(-0.95, Math.min(0.55, look.pitch - e.movementY * 0.0018));
+    look.yaw -= e.movementX * 0.0022 * lookScale();
+    look.pitch = Math.max(-0.95, Math.min(0.55, look.pitch - e.movementY * 0.0018 * lookScale()));
     return;
   }
   if (e.pointerId === touch.stickId) {
@@ -1365,8 +1381,8 @@ canvas.addEventListener('pointermove', (e) => {
   } else if (e.pointerId === touch.lookId) {
     const dx = e.clientX - touch.lastX, dy = e.clientY - touch.lastY;
     touch.lastX = e.clientX; touch.lastY = e.clientY;
-    look.yaw -= dx * 0.005;
-    look.pitch = Math.max(-0.95, Math.min(0.55, look.pitch - dy * 0.0035));
+    look.yaw -= dx * 0.005 * lookScale();
+    look.pitch = Math.max(-0.95, Math.min(0.55, look.pitch - dy * 0.0035 * lookScale()));
   }
 });
 
@@ -1649,6 +1665,11 @@ function syncWorld(m, alpha, dt = 0.016) {
 
 function portrait2() { return camera.aspect < 0.95; }
 function updateCamera(m, dt, alpha) {
+  const aimTarget = aiming ? 1 : 0;
+  aimMix += (aimTarget - aimMix) * (1 - Math.exp(-AIM_EASE * dt));
+  if (Math.abs(aimTarget - aimMix) < 0.002) aimMix = aimTarget;
+  const fov = baseFov * (1 - (1 - AIM_FOV_RATIO) * aimMix);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
   const p = m.player;
   const dropping = m.phase === 'drop';
   const px = lerp(p.px ?? p.x, p.x, alpha);
@@ -1806,6 +1827,7 @@ function tickOnce() {
   if (touch.stickId !== null) { f += -touch.stickY; r += touch.stickX; }
   const mv = moveFromLook(f, r);
 
+  if (wantReload && aiming) { aiming = false; paintAim(); }
   const input = {
     moveX: mv.x, moveZ: mv.z, yaw: look.yaw, pitch: look.pitch,
     fire: mouseFire || touch.fire,
@@ -1819,6 +1841,7 @@ function tickOnce() {
   const hitsBefore = m.player.kills;
   const hurtBefore = m.player.lastHitT;
   step(m, TICK, p.alive ? input : null);
+  if (p.reloadT > 0 && aiming) { aiming = false; paintAim(); }
   if (m.bullets.length > before) sfxWeapon(p.weapon);
   if (m.hitMarker > 0.1 && lastHitMarker <= 0.1) sfxTone(1800, 0.05, 0.05, 'square');
   lastHitMarker = m.hitMarker;
@@ -1873,7 +1896,8 @@ function frame(now) {
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
-  camera.fov = w / h < 0.95 ? 72 : 62;
+  baseFov = w / h < 0.95 ? 72 : 62;
+  camera.fov = baseFov * (1 - (1 - AIM_FOV_RATIO) * aimMix);
   camera.updateProjectionMatrix();
   renderer.setSize(w, h, false);
 }
@@ -1895,6 +1919,10 @@ window.__fireline = {
   get sun() { return sun; },
   get fps() { return Math.round(1000 / Math.max(1, frameAvg)); },
   get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, shadows: renderer.shadowMap.enabled }; },
+  get aiming() { return aiming; },
+  get aimMix() { return +aimMix.toFixed(3); },
+  get fov() { return +camera.fov.toFixed(2); },
+  setAim(v) { aiming = !!v; paintAim(); return aiming; },
   startMatch: () => { initAudio(); newMatch(); },
   fastForward(seconds = 200) {
     if (!match) return null;
