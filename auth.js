@@ -11,7 +11,16 @@ const STORAGE_KEY = 'fireline.profile.v1';
 
 // Drop the Firebase web app config here to switch Google sign-in on.
 // Shape: { apiKey, authDomain, projectId, appId }
-export const AUTH_CONFIG = { firebase: null };
+export const AUTH_CONFIG = {
+  firebase: {
+    apiKey: 'AIzaSyCOEIkfPnbnQ9GScTuWe4F6n2NOii_tuxI',
+    authDomain: 'fireline-8c3d5.firebaseapp.com',
+    projectId: 'fireline-8c3d5',
+    storageBucket: 'fireline-8c3d5.firebasestorage.app',
+    messagingSenderId: '383825886889',
+    appId: '1:383825886889:web:137d660a86685a3c8033b8',
+  },
+};
 
 const WORDS = ['Falcon', 'Cobra', 'Tiger', 'Raven', 'Wolf', 'Panther', 'Viper', 'Hawk'];
 
@@ -76,8 +85,8 @@ export async function signInWithGoogle(profile) {
     return { ok: false, reason: 'not-configured', message: 'Google sign-in is not switched on yet.' };
   }
   try {
-    const { initializeApp } = await import('./vendor/firebase-app.js');
-    const authMod = await import('./vendor/firebase-auth.js');
+    const { initializeApp } = await import('./firebase-app.js');
+    const authMod = await import('./firebase-auth.js');
     const app = initializeApp(AUTH_CONFIG.firebase);
     const auth = authMod.getAuth(app);
     const provider = new authMod.GoogleAuthProvider();
