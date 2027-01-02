@@ -4,11 +4,12 @@ export const WORLD = 320;
 export const HALF = WORLD / 2;
 export const TAU = Math.PI * 2;
 
+export const BOT_REACH = 18; // bots keep the old pistol reach even though the player's pistol now goes further
 export const WEAPONS = {
-  pistol: { id: 'pistol', name: 'Pistol', dmg: 22, rate: 0.28, mag: 12, reserve: 36, range: 18, spread: 0.012, pellets: 1, auto: false, reload: 1.1, color: 0xffd166 },
+  pistol: { id: 'pistol', name: 'Pistol', dmg: 22, rate: 0.28, mag: 12, reserve: 36, range: 30, spread: 0.012, pellets: 1, auto: false, reload: 1.1, color: 0xffd166 },
   smg: { id: 'smg', name: 'SMG', dmg: 13, rate: 0.075, mag: 30, reserve: 120, range: 16, spread: 0.035, pellets: 1, auto: true, reload: 1.5, color: 0x8ecae6 },
   shotgun: { id: 'shotgun', name: 'Shotgun', dmg: 12, rate: 0.85, mag: 6, reserve: 30, range: 9, spread: 0.09, pellets: 6, auto: false, reload: 1.8, color: 0xffb703 },
-  rifle: { id: 'rifle', name: 'Rifle', dmg: 28, rate: 0.12, mag: 30, reserve: 120, range: 30, spread: 0.014, pellets: 1, auto: true, reload: 1.9, color: 0xef476f },
+  rifle: { id: 'rifle', name: 'Rifle', dmg: 28, rate: 0.12, mag: 30, reserve: 120, range: 36, spread: 0.014, pellets: 1, auto: true, reload: 1.9, color: 0xef476f },
 };
 export const WEAPON_IDS = ['pistol', 'smg', 'shotgun', 'rifle'];
 export const RARITY = ['white', 'blue', 'gold'];
@@ -438,7 +439,8 @@ function shoot(m, e, aimAssist) {
     const spread = (m.rand() - 0.5) * 2 * w.spread * (aimAssist ? 0.7 : 1);
     const a = yaw + spread;
     const dx = Math.sin(a), dz = Math.cos(a);
-    let hitT = w.range, hitE = null;
+    const reach = e.isPlayer ? w.range : Math.min(w.range, BOT_REACH);
+    let hitT = reach, hitE = null;
     for (const o of m.obstacles) {
       const t = rayHitsBox(e.x, e.z, dx, dz, o);
       if (t > 0.3 && t < hitT) hitT = t;
@@ -455,7 +457,7 @@ function shoot(m, e, aimAssist) {
     const ex = e.x + dx * hitT, ez = e.z + dz * hitT;
     m.bullets.push({ x1: e.x + dx * 0.8, z1: e.z + dz * 0.8, x2: ex, z2: ez, t: 0, life: 0.07, color: w.color, mine: e.isPlayer });
     if (hitE) {
-      const falloff = w.id === 'shotgun' ? clamp(1.15 - hitT / w.range, 0.35, 1) : 1;
+      const falloff = w.id === 'shotgun' ? clamp(1.15 - hitT / reach, 0.35, 1) : 1;
       applyDamage(m, hitE, weaponDmg(e.weapon, e.weaponRarity) * falloff, e);
       if (e.isPlayer) m.hitMarker = 0.14;
     }
@@ -463,7 +465,7 @@ function shoot(m, e, aimAssist) {
       m.shotLog = m.shotLog || [];
       m.shotCount = (m.shotCount || 0) + 1;
       m.shotLog.push({ x: e.x, z: e.z, dx: dx, dz: dz, len: hitT, maxLen: w.range,
-        hit: hitE ? 'enemy' : null, reachEnd: !hitE && hitT >= w.range - 0.01, t: m.t, n: m.shotCount });
+        hit: hitE ? 'enemy' : null, reachEnd: !hitE && hitT >= reach - 0.01, t: m.t, n: m.shotCount });
       if (m.shotLog.length > 24) m.shotLog.shift();
       m.lastShotT = m.t;
     }

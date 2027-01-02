@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=98';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=98';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=98';
-import { GLTFLoader } from './GLTFLoader.js?v=98';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=98';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=98';
+import * as THREE from './three.module.min.js?v=99';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=99';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
+import { GLTFLoader } from './GLTFLoader.js?v=99';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1304,9 +1304,9 @@ const touchUI = isTouch ? buildTouchUI() : null;
 const scopeEl = (() => {
   const d = document.createElement('div');
   d.id = 'scopeui';
-  d.style.cssText = 'position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .10s linear;';
+  d.style.cssText = 'position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .10s linear;';
   d.innerHTML =
-    '<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 24vmin, rgba(0,0,0,.66) 29vmin)"></div>' +
+    '<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 24vmin, rgba(0,0,0,.33) 29vmin)"></div>' +
     '<div style="position:absolute;left:50%;top:50%;width:52vmin;height:52vmin;margin:-26vmin 0 0 -26vmin;border-radius:50%;border:1px solid rgba(255,255,255,.40);box-shadow:inset 0 0 0 1px rgba(0,0,0,.45)"></div>' +
     '<div style="position:absolute;left:50%;top:50%;width:1px;height:52vmin;margin:-26vmin 0 0 0;background:linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,.60) 22%, rgba(255,255,255,.60) 78%, rgba(255,255,255,0) 100%)"></div>' +
     '<div style="position:absolute;left:50%;top:50%;height:1px;width:52vmin;margin:0 0 0 -26vmin;background:linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,.60) 22%, rgba(255,255,255,.60) 78%, rgba(255,255,255,0) 100%)"></div>' +
