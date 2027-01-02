@@ -727,6 +727,9 @@ export function step(m, dt, input) {
       if (e.reloadT <= 0) {
         const w = WEAPONS[e.weapon];
         const need = weaponMag(e.weapon, e.weaponRarity) - e.mag;
+        // the pistol is the fallback gun: its reserve tops itself back up rather than ever
+        // leaving a player holding a magazine they have no way to refill
+        if (e.weapon === 'pistol' && e.reserve < need) e.reserve = PISTOL_RESERVE;
         const take = Math.min(need, e.reserve);
         e.mag += take; e.reserve -= take;
       }
