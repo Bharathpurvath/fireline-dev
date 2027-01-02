@@ -62,8 +62,18 @@ export function createNet(onEvent) {
       conn.on('error', () => { conns.delete(conn.peer); onEvent('guest-left', { id: conn.peer }); });
     });
 
+    // a backgrounded tab can lose the broker socket; re-register so the room keeps working
+    peer.on('disconnected', () => {
+      if (destroyed) return;
+      try { peer.reconnect(); } catch (e) { /* the error handler below reports it */ }
+    });
+
     peer.on('error', (err) => {
       const type = err && err.type;
+      if ((type === 'network' || type === 'server-error') && !destroyed) {
+        setTimeout(() => { try { peer.reconnect(); } catch (e) { /* ignore */ } }, 1200);
+        return;
+      }
       if (type === 'unavailable-id' && tries < 6) {
         // that code is already a live room: pick another and try again
         try { peer.destroy(); } catch (e) { /* ignore */ }
@@ -90,8 +100,13 @@ export function createNet(onEvent) {
       conn.on('close', () => onEvent('guest-left', { id: conn.peer }));
       conn.on('error', () => onEvent('error', { code: 'channel-error', message: 'The channel to the host failed.' }));
     });
+    peer.on('disconnected', () => {
+      if (destroyed) return;
+      try { peer.reconnect(); } catch (e) { /* ignore */ }
+    });
     peer.on('error', (err) => {
       const type = err && err.type;
+      if ((type === 'network' || type === 'server-error') && !destroyed) return;
       onEvent('error', {
         code: type || 'peer-error',
         message: type === 'peer-unavailable' ? 'No room with that code.' : ((err && err.message) || 'Could not reach the room.'),
@@ -112,6 +127,7 @@ export function createNet(onEvent) {
 
   return {
     host, join, send, broadcast, destroy,
+    get peer() { return peer; },
     get code() { return code; },
     get isHost() { return isHost; },
     get peerCount() { return conns.size; },

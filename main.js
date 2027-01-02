@@ -1713,6 +1713,7 @@ lobby.querySelector('#hostbtn').addEventListener('click', () => {
   netMode = 'host';
   setNetMsg('Starting room...');
   net = createNet(onNetEvent);
+  window.__flnet = net;
   net.host();
 });
 lobby.querySelector('#joinbtn').addEventListener('click', () => {
@@ -1722,6 +1723,7 @@ lobby.querySelector('#joinbtn').addEventListener('click', () => {
   netMode = 'guest';
   setNetMsg('Joining ' + c + '...');
   net = createNet(onNetEvent);
+  window.__flnet = net;
   net.join(c);
 });
 
