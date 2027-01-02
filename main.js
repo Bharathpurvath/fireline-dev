@@ -4,6 +4,7 @@ import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigur
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
+import { createNet, normaliseCode } from './net.js?v=101';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1623,10 +1624,11 @@ function sfxTone(freq, dur, gain = 0.06, type = 'square') {
 }
 
 // ---------------------------------------------------------------- match lifecycle
-function newMatch() {
+function newMatch(seedOverride) {
   clearScene();
   match = createMatch({
-    seed: (() => { const s = new URLSearchParams(location.search).get('seed'); return s ? (parseInt(s, 10) >>> 0) : ((Date.now() ^ (Math.random() * 1e6)) >>> 0); })(),
+    seed: seedOverride !== undefined ? (seedOverride >>> 0)
+      : (() => { const s = new URLSearchParams(location.search).get('seed'); return s ? (parseInt(s, 10) >>> 0) : ((Date.now() ^ (Math.random() * 1e6)) >>> 0); })(),
     bots: 14,
     revengeName: profile.lastKiller || null,
   });
@@ -1683,6 +1685,169 @@ if (ui.google) {
 
 ui.play.addEventListener('click', () => { if (isTouch) requestLandscape(); initAudio(); if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
 ui.again.addEventListener('click', () => { if (isTouch) requestLandscape(); if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
+
+// ---------------------------------------------------------------- multiplayer
+// Host-authoritative star: the host runs the sim and is the only authority, guests send input
+// and render snapshots. Signaling is PeerJS Cloud, so there is still no server of ours.
+let net = null;
+let netMode = 'solo';        // 'solo' | 'host' | 'guest'
+let myNetId = null;          // guest: the connection id back to the host
+const remoteSeats = new Map(); // host: connection id -> entity index
+let mySeat = -1;             // guest: which entity is mine
+let snapSeq = 0, inSeq = 0, lastSnapAt = 0, netInputTimer = 0, hostSnapTimer = 0;
+let netMsg = '';
+
+const lobby = document.createElement('div');
+lobby.id = 'lobbyui';
+lobby.style.cssText = 'position:fixed;left:50%;top:calc(50% + 96px);transform:translateX(-50%);z-index:25;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;font:600 12px system-ui;color:#cfe6ff;max-width:92vw;';
+lobby.innerHTML = '<button id="hostbtn" class="ghost" style="pointer-events:auto">HOST ROOM</button>'
+  + '<input id="roomcode" placeholder="CODE" maxlength="4" style="width:78px;text-transform:uppercase;text-align:center;background:rgba(10,16,24,.82);border:1px solid rgba(255,255,255,.25);border-radius:9px;color:#eaf2ff;padding:9px 6px;font:700 13px ui-monospace,monospace;letter-spacing:.18em;pointer-events:auto">'
+  + '<button id="joinbtn" class="ghost" style="pointer-events:auto">JOIN</button>'
+  + '<span id="netmsg" style="opacity:.9;pointer-events:none"></span>';
+document.body.appendChild(lobby);
+const lobbyMsg = lobby.querySelector('#netmsg');
+const codeInput = lobby.querySelector('#roomcode');
+function setNetMsg(t) { netMsg = t; lobbyMsg.textContent = t; }
+lobby.querySelector('#hostbtn').addEventListener('click', () => {
+  if (net) { net.destroy(); net = null; }
+  netMode = 'host';
+  setNetMsg('Starting room...');
+  net = createNet(onNetEvent);
+  net.host();
+});
+lobby.querySelector('#joinbtn').addEventListener('click', () => {
+  const c = normaliseCode(codeInput.value);
+  if (c.length !== 4) { setNetMsg('Enter the 4-character code.'); return; }
+  if (net) { net.destroy(); net = null; }
+  netMode = 'guest';
+  setNetMsg('Joining ' + c + '...');
+  net = createNet(onNetEvent);
+  net.join(c);
+});
+
+function onNetEvent(kind, p2) {
+  if (kind === 'host-ready') { setNetMsg('Room ' + p2.code + ' - waiting for players'); }
+  else if (kind === 'guest-joined') {
+    setNetMsg('Player joined - starting');
+    if (!match || match.state === 'over') { startHostMatch(); }
+    seatGuest(p2.id);
+  }
+  else if (kind === 'connected') { myNetId = p2.id; setNetMsg('Connected - waiting for the host'); }
+  else if (kind === 'data') { onNetData(p2.id, p2.msg); }
+  else if (kind === 'guest-left') {
+    const idx = remoteSeats.get(p2.id);
+    if (idx !== undefined && match && match.entities[idx]) {
+      const e = match.entities[idx];
+      e.remote = false; e.netInput = null; e.human = false;
+      remoteSeats.delete(p2.id);
+    }
+    setNetMsg('A player left');
+  }
+  else if (kind === 'error') { setNetMsg(p2.message || 'Connection problem'); }
+}
+
+function onNetData(id, msg) {
+  if (!msg || !msg.t) return;
+  if (msg.t === 'hello' && netMode === 'guest') {
+    mySeat = msg.you | 0;
+    newMatch(msg.seed);
+    if (match.entities[mySeat]) match.player = match.entities[mySeat];
+    setNetMsg('Playing in room ' + (net ? net.code : ''));
+    return;
+  }
+  if (msg.t === 'in' && netMode === 'host' && match) {
+    if (!remoteSeats.has(id)) seatGuest(id);
+    const idx = remoteSeats.get(id);
+    const e = idx === undefined ? null : match.entities[idx];
+    if (!e) return;
+    e.netInput = {
+      moveX: msg.mx || 0, moveZ: msg.mz || 0, yaw: msg.yaw || 0, pitch: msg.pitch || 0,
+      fire: !!msg.fire, reload: !!msg.rl, heal: !!msg.hl, jump: !!msg.jp,
+      crouch: !!msg.cr, prone: !!msg.pr, stand: !!msg.st, gloo: !!msg.gl, aimAssist: true,
+    };
+    return;
+  }
+  if (msg.t === 'snap' && netMode === 'guest') { applySnapshot(msg); return; }
+}
+
+function startHostMatch() {
+  initAudio();
+  newMatch();
+  netMode = 'host';
+}
+
+function seatGuest(connId) {
+  if (!match) return -1;
+  if (remoteSeats.has(connId)) return remoteSeats.get(connId);
+  const idx = match.entities.findIndex((e) => !e.isPlayer && !e.remote);
+  if (idx < 0) { setNetMsg('Room is full'); return -1; }
+  const e = match.entities[idx];
+  e.remote = true; e.human = true; e.netInput = { moveX: 0, moveZ: 0, yaw: e.yaw };
+  remoteSeats.set(connId, idx);
+  if (net) net.send(connId, { t: 'hello', you: idx, seed: match.seed });
+  return idx;
+}
+
+function hostBroadcast(dt) {
+  if (netMode !== 'host' || !net || !match || net.peerCount === 0) return;
+  hostSnapTimer += dt;
+  if (hostSnapTimer < 1 / 15) return;
+  hostSnapTimer = 0;
+  const ents = match.entities.map((e) => ({
+    x: +e.x.toFixed(2), z: +e.z.toFixed(2), y: +(e.y || 0).toFixed(2), yaw: +e.yaw.toFixed(3),
+    hp: Math.round(e.hp), a: e.alive ? 1 : 0, st: e.stance === 'prone' ? 2 : e.stance === 'crouch' ? 1 : 0,
+    w: e.weapon, mag: e.mag, res: e.reserve, k: e.kills || 0, g: e.gliding ? 1 : 0,
+  }));
+  const bul = match.bullets.slice(-8).map((b) => [+b.x1.toFixed(1), +b.z1.toFixed(1), +b.x2.toFixed(1), +b.z2.toFixed(1)]);
+  net.broadcast({
+    t: 'snap', s: ++snapSeq, ts: +match.t.toFixed(2), phase: match.phase, state: match.state,
+    ents: ents, bul: bul,
+    zone: { cx: +match.zone.cx.toFixed(1), cz: +match.zone.cz.toFixed(1), r: +match.zone.r.toFixed(1) },
+    res: match.result || null,
+  });
+}
+
+function applySnapshot(s) {
+  if (!match) return;
+  if (Array.isArray(s.ents)) {
+    for (let i = 0; i < s.ents.length && i < match.entities.length; i++) {
+      const e = match.entities[i], v = s.ents[i];
+      e.px = e.x; e.pz = e.z; e.pyaw = e.yaw;
+      e.x = v.x; e.z = v.z; e.y = v.y; e.yaw = v.yaw;
+      e.hp = v.hp; e.alive = !!v.a;
+      e.stance = v.st === 2 ? 'prone' : v.st === 1 ? 'crouch' : 'stand';
+      e.weapon = v.w; e.mag = v.mag; e.reserve = v.res; e.kills = v.k; e.gliding = !!v.g;
+    }
+  }
+  match.bullets = (s.bul || []).map((b) => ({ x1: b[0], z1: b[1], x2: b[2], z2: b[3], t: 0, life: 0.07 }));
+  if (s.zone) { match.zone.cx = s.zone.cx; match.zone.cz = s.zone.cz; match.zone.r = s.zone.r; }
+  match.t = s.ts; match.phase = s.phase; match.state = s.state;
+  if (s.res) match.result = s.res;
+  if (mySeat >= 0 && match.entities[mySeat]) match.player = match.entities[mySeat];
+  lastSnapAt = performance.now();
+}
+
+function guestTick(dt) {
+  if (!match || !net || myNetId === null) return;
+  let f = 0, r = 0;
+  if (keys['w'] || keys['arrowup']) f += 1;
+  if (keys['s'] || keys['arrowdown']) f -= 1;
+  if (keys['d'] || keys['arrowright']) r += 1;
+  if (keys['a'] || keys['arrowleft']) r -= 1;
+  if (touch.stickId !== null) { f += -touch.stickY; r += touch.stickX; }
+  const mv = moveFromLook(f, r);
+  netInputTimer += dt;
+  if (netInputTimer < 1 / 20) return;
+  netInputTimer = 0;
+  net.send(myNetId, {
+    t: 'in', s: ++inSeq, mx: +mv.x.toFixed(3), mz: +mv.z.toFixed(3),
+    yaw: +look.yaw.toFixed(4), pitch: +look.pitch.toFixed(4),
+    fire: !!(mouseFire || touch.fire), rl: wantReload, hl: wantHeal, jp: wantJump,
+    cr: wantCrouch, pr: wantProne, st: wantStand, gl: wantGloo,
+  });
+  wantReload = false; wantHeal = false; wantJump = false;
+  wantCrouch = false; wantProne = false; wantStand = false; wantGloo = false;
+}
 
 // ---------------------------------------------------------------- orientation
 // Phones play in landscape. Ask for fullscreen and a landscape lock on the first tap; if the
@@ -2120,16 +2285,24 @@ function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (running && match) {
-    acc += dt;
-    let guard = 0;
-    while (acc >= TICK && guard < 5) { tickOnce(); acc -= TICK; guard++; }
-    if (guard >= 5) acc = 0;
-    const alpha = Math.min(1, acc / TICK);
+    let alpha;
+    if (netMode === 'guest') {
+      guestTick(dt);
+      alpha = Math.min(1, (performance.now() - lastSnapAt) / 66);
+    } else {
+      acc += dt;
+      let guard = 0;
+      while (acc >= TICK && guard < 5) { tickOnce(); acc -= TICK; guard++; }
+      if (guard >= 5) acc = 0;
+      alpha = Math.min(1, acc / TICK);
+      hostBroadcast(dt);
+    }
     syncWorld(match, alpha, dt);
     updateCamera(match, dt, alpha);
     updateShotFx(match);
     fadePuffs(dt);
     updateHud(match);
+    lobby.style.display = (match.state === 'playing' && !ended) ? 'none' : 'flex';
     skyDome.position.copy(camera.position);
     if (horizonMesh) horizonMesh.position.set(camera.position.x, 0, camera.position.z);
     sun.position.set(match.player.x + 46, 78, match.player.z + 30);

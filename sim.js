@@ -733,24 +733,28 @@ export function step(m, dt, input) {
       e.y += e.vy * dt;
       if (e.y <= 0) { e.y = 0; e.vy = 0; e.airborne = false; }
     }
-    const useInput = e.isPlayer && !m.playerAuto && input;
+    // three kinds of entity share this loop: the local player, a human driven by a guest's
+    // input arriving over the network, and a bot. All three use the same movement and weapon code.
+    const remoteIn = e.remote ? (e.netInput || null) : null;
+    const useInput = (e.isPlayer && !m.playerAuto && input) || remoteIn;
     if (e.gliding) continue;
     if (useInput) {
-      let mx = input.moveX || 0, mz = input.moveZ || 0;
+      const inp = e.isPlayer ? input : remoteIn;
+      let mx = inp.moveX || 0, mz = inp.moveZ || 0;
       const len = Math.hypot(mx, mz);
       if (len > 1) { mx /= len; mz /= len; }
       const speed = stanceSpeed(e) * (e.airborne ? 0.85 : 1);
       if (len > 0.05) moveEntity(m, e, mx * speed * dt, mz * speed * dt);
-      if (input.crouch) e.stance = 'crouch';
-      if (input.prone) e.stance = 'prone';
-      if (input.stand) e.stance = 'stand';
-      if (input.jump && !e.airborne && e.stance !== 'prone') { e.vy = 7.4; e.airborne = true; }
-      if (typeof input.yaw === 'number') e.yaw = input.yaw;
-      if (typeof input.pitch === 'number') e.pitch = input.pitch;
-      if (input.reload) startReload(e);
-      if (input.gloo) deployGloo(m, e);
-      if (input.heal) useMed(m, e);
-      if (input.fire) shoot(m, e, input.aimAssist !== false);
+      if (inp.crouch) e.stance = 'crouch';
+      if (inp.prone) e.stance = 'prone';
+      if (inp.stand) e.stance = 'stand';
+      if (inp.jump && !e.airborne && e.stance !== 'prone') { e.vy = 7.4; e.airborne = true; }
+      if (typeof inp.yaw === 'number') e.yaw = inp.yaw;
+      if (typeof inp.pitch === 'number') e.pitch = inp.pitch;
+      if (inp.reload) startReload(e);
+      if (inp.gloo) deployGloo(m, e);
+      if (inp.heal) useMed(m, e);
+      if (inp.fire) shoot(m, e, inp.aimAssist !== false);
       if (e.mag === 0) startReload(e);
       pickLoot(m, e);
     } else {
