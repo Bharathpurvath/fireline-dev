@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=77';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=77';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=77';
-import { GLTFLoader } from './GLTFLoader.js?v=77';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=77';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=77';
+import * as THREE from './three.module.min.js?v=78';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=78';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=78';
+import { GLTFLoader } from './GLTFLoader.js?v=78';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=78';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=78';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1004,6 +1004,31 @@ function mergeBody(root) {
   return mesh;
 }
 
+// The gun geometry runs along its own +x with the grip at -y. Point the barrel down the body's
+// forward axis, whatever pose the hand happens to be in: the hand bone's orientation comes from the
+// animation clip, so a fixed euler (or a one-off aim against the rest pose) leaves the barrel hanging
+// with the arm. Re-aimed after every mixer update, which costs a few vector ops per character.
+const aimQ1 = new THREE.Quaternion(), aimQ2 = new THREE.Quaternion(), aimQ3 = new THREE.Quaternion();
+const aimV1 = new THREE.Vector3(), aimV2 = new THREE.Vector3(), aimV3 = new THREE.Vector3();
+const aimV4 = new THREE.Vector3(), aimV5 = new THREE.Vector3(), aimV6 = new THREE.Vector3();
+const aimM = new THREE.Matrix4();
+
+function aimGun(root, gun) {
+  const hand = gun.parent;
+  if (!hand) return;
+  root.updateWorldMatrix(true, true);
+  const qr = aimQ1; root.getWorldQuaternion(qr);
+  const qh = aimQ2; hand.getWorldQuaternion(qh);
+  const qi = aimQ3.copy(qh).invert();
+  const fwd = aimV1.set(0, 0, 1).applyQuaternion(qr).normalize();
+  const up = aimV2.set(0, 1, 0).applyQuaternion(qr).normalize();
+  const xi = aimV3.copy(fwd).applyQuaternion(qi).normalize();
+  const yi = aimV4.copy(up).applyQuaternion(qi);
+  yi.sub(aimV5.copy(xi).multiplyScalar(yi.dot(xi))).normalize();
+  const zi = aimV6.copy(xi).cross(yi).normalize();
+  gun.quaternion.setFromRotationMatrix(aimM.makeBasis(xi, yi, zi));
+}
+
 function makeGun(root) {
   // three sanitises node names, so hand.r arrives as hand_r
   const hand = root.getObjectByName('handslotr') || root.getObjectByName('handslot_r') ||
@@ -1020,18 +1045,8 @@ function makeGun(root) {
     // orientation differs per rig, and a fixed guess puts the barrel across the body. Instead work
     // out the rotation that maps the geometry's +x onto the character's forward and its +y onto up,
     // measured in hand space.
-    root.updateWorldMatrix(true, true);
-    const qr = new THREE.Quaternion(); root.getWorldQuaternion(qr);
-    const qh = new THREE.Quaternion(); hand.getWorldQuaternion(qh);
-    const qi = qh.clone().invert();
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(qr).normalize();
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(qr).normalize();
-    const xi = fwd.clone().applyQuaternion(qi).normalize();
-    const yi = up.clone().applyQuaternion(qi);
-    yi.sub(xi.clone().multiplyScalar(yi.dot(xi))).normalize();
-    const zi = xi.clone().cross(yi).normalize();
-    gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xi, yi, zi));
     hand.add(gun);
+    aimGun(root, gun);
   } else {
     // no hand bone found: keep the character visibly armed anyway
     gun.position.set(0.28, 1.05, 0.42);
@@ -1191,6 +1206,7 @@ function syncChars(m, alpha, dt) {
       }
     }
     c.mixer.update(dt);
+    if (c.gun) aimGun(c.root, c.gun);
   }
 }
 
