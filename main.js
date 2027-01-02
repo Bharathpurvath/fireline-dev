@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=76';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=76';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=76';
-import { GLTFLoader } from './GLTFLoader.js?v=76';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=76';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=76';
+import * as THREE from './three.module.min.js?v=77';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=77';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=77';
+import { GLTFLoader } from './GLTFLoader.js?v=77';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=77';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=77';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1016,10 +1016,21 @@ function makeGun(root) {
     const k = ws.x > 0 ? 1 / ws.x : 1;
     gun.scale.setScalar(k);
     gun.position.set(0, 0.02 * k, 0.08 * k);
-    // the gun geometry runs along its own x; in hand space that axis points across the body,
-    // which is why the barrel appeared to float beside the character. z=+90 turns it to point
-    // forward out of the hand.
-    gun.rotation.set(0, 0, Math.PI / 2);
+    // the gun geometry runs along its own +x. Do not hardcode an euler here: the hand bone's rest
+    // orientation differs per rig, and a fixed guess puts the barrel across the body. Instead work
+    // out the rotation that maps the geometry's +x onto the character's forward and its +y onto up,
+    // measured in hand space.
+    root.updateWorldMatrix(true, true);
+    const qr = new THREE.Quaternion(); root.getWorldQuaternion(qr);
+    const qh = new THREE.Quaternion(); hand.getWorldQuaternion(qh);
+    const qi = qh.clone().invert();
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(qr).normalize();
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(qr).normalize();
+    const xi = fwd.clone().applyQuaternion(qi).normalize();
+    const yi = up.clone().applyQuaternion(qi);
+    yi.sub(xi.clone().multiplyScalar(yi.dot(xi))).normalize();
+    const zi = xi.clone().cross(yi).normalize();
+    gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xi, yi, zi));
     hand.add(gun);
   } else {
     // no hand bone found: keep the character visibly armed anyway
