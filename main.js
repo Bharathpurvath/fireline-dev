@@ -1328,6 +1328,87 @@ const debugEl = (() => {
   return d;
 })();
 let lastMv = { x: 0, z: 0 }, lastStick = { x: 0, y: 0 }, dbgT = 0, dbgFrom = null, dbgMoved = null;
+
+// ---------------------------------------------------------------- shot feedback
+const _aimDir = new THREE.Vector3();
+// impact puffs: a small pool of flat rings so a shot that hits nothing still lands somewhere visible
+const puffPool = [];
+{
+  const geo = new THREE.RingGeometry(0.10, 0.26, 12);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffe6b0, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 0; i < 12; i++) {
+    const m2 = new THREE.Mesh(geo, mat.clone());
+    m2.rotation.x = -Math.PI / 2;
+    m2.visible = false;
+    m2.frustumCulled = false;
+    scene.add(m2);
+    puffPool.push({ mesh: m2, life: 0 });
+  }
+}
+let puffIdx = 0, seenShotN = -1;
+const rangeEl = (() => {
+  const d = document.createElement('div');
+  d.id = 'rangemsg';
+  d.style.cssText = 'position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);z-index:7;font:700 11px/1 system-ui;letter-spacing:.12em;color:#ffd9a8;background:rgba(0,0,0,.55);padding:5px 9px;border-radius:6px;opacity:0;transition:opacity .18s linear;pointer-events:none;';
+  d.textContent = 'OUT OF RANGE';
+  document.body.appendChild(d);
+  return d;
+})();
+let rangeShownAt = 0;
+// ?debug=1 shot rays, two seconds each
+let debugRayLines = null;
+if (debugOn) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 6), 3));
+  debugRayLines = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x66ffcc, transparent: true, opacity: 0.95 }));
+  debugRayLines.frustumCulled = false;
+  scene.add(debugRayLines);
+}
+
+function updateShotFx(m) {
+  if (!m || !m.shotLog || !m.shotLog.length) return;
+  const nowT = m.t;
+  // new shots since the last frame: puff + out-of-range label
+  for (const sh of m.shotLog) {
+    if (seenShotN >= 0 && sh.n <= seenShotN) continue;
+    if (seenShotN < 0) continue;
+    const endX = sh.x + sh.dx * sh.len, endZ = sh.z + sh.dz * sh.len;
+    const puff = puffPool[puffIdx % puffPool.length]; puffIdx++;
+    puff.mesh.position.set(endX, 0.12, endZ);
+    puff.mesh.visible = true;
+    puff.mesh.material.opacity = 0.95;
+    puff.mesh.scale.setScalar(1);
+    puff.life = 0.45;
+    if (sh.reachEnd) rangeShownAt = performance.now();
+  }
+  seenShotN = m.shotLog[m.shotLog.length - 1].n;
+  const nowMs = performance.now();
+  rangeEl.style.opacity = nowMs - rangeShownAt < 700 ? '1' : '0';
+  if (debugRayLines) {
+    const pos = debugRayLines.geometry.attributes.position;
+    let i = 0;
+    for (const sh of m.shotLog) {
+      if (nowT - sh.t > 2) continue;
+      if (i >= 24) break;
+      const endX = sh.x + sh.dx * sh.len, endZ = sh.z + sh.dz * sh.len;
+      pos.array[i * 6 + 0] = sh.x; pos.array[i * 6 + 1] = 1.15; pos.array[i * 6 + 2] = sh.z;
+      pos.array[i * 6 + 3] = endX; pos.array[i * 6 + 4] = 1.15; pos.array[i * 6 + 5] = endZ;
+      i++;
+    }
+    for (let j = i; j < 24; j++) { pos.array[j * 6 + 0] = 0; pos.array[j * 6 + 1] = -50; pos.array[j * 6 + 2] = 0; pos.array[j * 6 + 3] = 0; pos.array[j * 6 + 4] = -50; pos.array[j * 6 + 5] = 0; }
+    pos.needsUpdate = true;
+    debugRayLines.visible = i > 0;
+  }
+}
+function fadePuffs(dt) {
+  for (const p2 of puffPool) {
+    if (p2.life <= 0) continue;
+    p2.life -= dt;
+    if (p2.life <= 0) { p2.mesh.visible = false; continue; }
+    p2.mesh.material.opacity = Math.max(0, p2.life / 0.45) * 0.95;
+    p2.mesh.scale.setScalar(1 + (1 - p2.life / 0.45) * 1.8);
+  }
+}
 if (isTouch) document.body.classList.add('touch');
 if (touchUI) {
   // Two fire buttons, one fire state. A release only clears firing when the last finger
@@ -2001,6 +2082,8 @@ function tickOnce() {
   lastStick = { x: touch.stickId !== null ? touch.stickX : 0, y: touch.stickId !== null ? touch.stickY : 0 };
 
   if (wantReload && aiming) { aiming = false; paintAim(); }
+  camera.getWorldDirection(_aimDir);
+  p.aimPoint = { x: camera.position.x + _aimDir.x * 60, z: camera.position.z + _aimDir.z * 60 };
   const input = {
     moveX: mv.x, moveZ: mv.z, yaw: look.yaw, pitch: look.pitch,
     fire: mouseFire || touch.fire,
@@ -2044,6 +2127,8 @@ function frame(now) {
     const alpha = Math.min(1, acc / TICK);
     syncWorld(match, alpha, dt);
     updateCamera(match, dt, alpha);
+    updateShotFx(match);
+    fadePuffs(dt);
     updateHud(match);
     skyDome.position.copy(camera.position);
     if (horizonMesh) horizonMesh.position.set(camera.position.x, 0, camera.position.z);
@@ -2117,7 +2202,8 @@ window.__fireline = {
     }
     return { steps: n, t: match.t, state: match.state, alive: countAlive(match), result: match.result, playerAlive: p.alive };
   },
-  renderNow() { if (match) { syncWorld(match, 1); updateCamera(match, 0.016, 1); updateHud(match); renderer.render(scene, camera); } },
+  renderNow() { if (match) { syncWorld(match, 1); updateCamera(match, 0.016, 1); updateShotFx(match); fadePuffs(0.016); updateHud(match); renderer.render(scene, camera); } },
+  get shots() { return match && match.shotLog ? match.shotLog.slice(-8) : []; },
 };
 
 resize();

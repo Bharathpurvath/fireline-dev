@@ -348,7 +348,8 @@ function nearestEnemy(m, e, range) {
   return best;
 }
 
-function pickAimTarget(m, e, cone) {
+function pickAimTarget(m, e, cone, baseYaw) {
+  const ref = baseYaw === undefined ? e.yaw : baseYaw;
   // mild aim assist: nearest enemy inside a cone around current yaw
   let best = null, bestScore = 1e9;
   for (const o of m.entities) {
@@ -357,7 +358,7 @@ function pickAimTarget(m, e, cone) {
     const d = Math.hypot(dx, dz);
     if (d > 70) continue;
     const a = Math.atan2(dx, dz);
-    const diff = Math.abs(angleDiff(a, e.yaw));
+    const diff = Math.abs(angleDiff(a, ref));
     if (diff > cone) continue;
     if (!hasLineOfSight(m, e.x, e.z, o.x, o.z)) continue;
     const score = diff * 12 + d * 0.05;
@@ -426,8 +427,11 @@ function shoot(m, e, aimAssist) {
   e.mag--;
   m.noise = { x: e.x, z: e.z, t: m.t, by: e.id };
   let yaw = e.yaw;
+  // the third-person camera sits behind and to the right of the body, so a shot along the body
+  // yaw runs parallel to the crosshair and lands beside it. Converge on the crosshair instead.
+  if (e.aimPoint) yaw = Math.atan2(e.aimPoint.x - e.x, e.aimPoint.z - e.z);
   if (aimAssist) {
-    const t = pickAimTarget(m, e, 0.20);
+    const t = pickAimTarget(m, e, 0.20, yaw);
     if (t) yaw = Math.atan2(t.x - e.x, t.z - e.z);
   }
   for (let p = 0; p < w.pellets; p++) {
@@ -454,6 +458,14 @@ function shoot(m, e, aimAssist) {
       const falloff = w.id === 'shotgun' ? clamp(1.15 - hitT / w.range, 0.35, 1) : 1;
       applyDamage(m, hitE, weaponDmg(e.weapon, e.weaponRarity) * falloff, e);
       if (e.isPlayer) m.hitMarker = 0.14;
+    }
+    if (e.isPlayer) {
+      m.shotLog = m.shotLog || [];
+      m.shotCount = (m.shotCount || 0) + 1;
+      m.shotLog.push({ x: e.x, z: e.z, dx: dx, dz: dz, len: hitT, maxLen: w.range,
+        hit: hitE ? 'enemy' : null, reachEnd: !hitE && hitT >= w.range - 0.01, t: m.t, n: m.shotCount });
+      if (m.shotLog.length > 24) m.shotLog.shift();
+      m.lastShotT = m.t;
     }
   }
   return true;
