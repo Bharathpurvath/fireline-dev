@@ -93,6 +93,13 @@
   body.touch #wammo { font-size: 18px; }
   body.touch #hint { display: none; }
   body.touch #feed { top: calc(180px + env(safe-area-inset-top, 0px)); left: 110px; right: auto; width: min(40vw, 300px); text-align: left; }
+  /* portrait fallback: the character sits centre-bottom, so the utility column moves to the
+     left edge above STAND, clear of both the character and the right-hand fire/AIM column */
+  @media (orientation: portrait) {
+    body.touch #gloobtn { left: 16px !important; right: auto !important; bottom: calc(320px + var(--pad)) !important; }
+    body.touch #reloadbtn { left: 16px !important; right: auto !important; bottom: calc(256px + var(--pad)) !important; }
+    body.touch #jumpbtn { left: 16px !important; right: auto !important; bottom: calc(192px + var(--pad)) !important; }
+  }
   .profile { display: flex; align-items: center; gap: 10px; margin-top: 2px; }
   #whoami { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
   .ghost { pointer-events: auto; cursor: pointer; background: transparent; color: #cfdbe6; border: 1px solid rgba(255,255,255,.22);
@@ -156,6 +163,6 @@
 <div id="loading">Loading</div>
 
 <!-- bump ?v= on every deploy: GitHub Pages caches modules for 10 minutes -->
-<script type="module" src="./main.js?v=93"></script>
+<script type="module" src="./main.js?v=94"></script>
 </body>
 </html>
