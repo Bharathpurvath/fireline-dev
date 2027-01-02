@@ -1573,18 +1573,45 @@ function paintRotate() {
   const show = isTouch && portraitNow() && rotateEl.dataset.dismissed !== '1';
   rotateEl.style.display = show ? 'flex' : 'none';
 }
+const orient = { attempts: 0, fullscreen: false, lock: 'none', error: null, gesture: false };
 async function requestLandscape() {
+  if (!isTouch) return;
+  orient.attempts++;
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
     }
-  } catch (e) { /* fullscreen refused, the lock below or the rotate prompt covers it */ }
+    orient.fullscreen = !!document.fullscreenElement;
+  } catch (e) {
+    orient.fullscreen = !!document.fullscreenElement;
+    orient.error = (e && e.name) || 'fullscreen-error';
+  }
   try {
-    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
-  } catch (e) { /* lock unsupported or refused */ }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+      orient.lock = screen.orientation.type || 'locked';
+    } else {
+      orient.lock = 'unsupported';
+    }
+  } catch (e) {
+    orient.lock = 'refused:' + ((e && e.name) || 'error');
+  }
   paintRotate();
 }
-if (isTouch) { rotateEl = buildRotateOverlay(); paintRotate(); }
+if (isTouch) {
+  rotateEl = buildRotateOverlay();
+  paintRotate();
+  // come up in landscape without him doing anything: try straight away, then again on the
+  // first real touch, which is the earliest moment a browser will honour fullscreen and lock
+  requestLandscape();
+  const askOnce = () => {
+    if (orient.gesture) return;
+    orient.gesture = true;
+    requestLandscape();
+  };
+  ['pointerdown', 'touchend', 'click', 'keydown'].forEach((ev) =>
+    window.addEventListener(ev, askOnce, { once: true, passive: true }));
+}
 window.addEventListener('orientationchange', () => setTimeout(paintRotate, 250));
 
 if (isTouch) {
@@ -1996,6 +2023,7 @@ window.__fireline = {
   get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, shadows: renderer.shadowMap.enabled }; },
   get aiming() { return aiming; },
   get bodyYaw() { return match && match.player ? +(match.player.bodyYaw || 0).toFixed(1) : null; },
+  get orient() { return { attempts: orient.attempts, fullscreen: orient.fullscreen, lock: orient.lock, error: orient.error, portrait: portraitNow(), overlay: !!(rotateEl && rotateEl.style.display !== 'none') }; },
   get aimMix() { return +aimMix.toFixed(3); },
   get fov() { return +camera.fov.toFixed(2); },
   setAim(v) { aiming = !!v; paintAim(); return aiming; },
