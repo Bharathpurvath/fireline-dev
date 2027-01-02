@@ -36,7 +36,10 @@ function paintCareer() {
     (s.bestRank ? ` · best <b>#${s.bestRank}</b>` : '');
 }
 
-const isTouch = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window;
+const touchParam = new URLSearchParams(location.search).get('touch');
+const isTouch = touchParam === '1' ? true
+  : touchParam === '0' ? false
+  : (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -1548,8 +1551,41 @@ if (ui.google) {
   });
 }
 
-ui.play.addEventListener('click', () => { initAudio(); if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
-ui.again.addEventListener('click', () => { if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
+ui.play.addEventListener('click', () => { if (isTouch) requestLandscape(); initAudio(); if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
+ui.again.addEventListener('click', () => { if (isTouch) requestLandscape(); if (actx && actx.state === 'suspended') actx.resume(); newMatch(); });
+
+// ---------------------------------------------------------------- orientation
+// Phones play in landscape. Ask for fullscreen and a landscape lock on the first tap; if the
+// browser refuses either, show a rotate prompt instead of rendering a portrait layout.
+let rotateEl = null;
+function portraitNow() { return window.innerHeight > window.innerWidth * 1.05; }
+function buildRotateOverlay() {
+  const d = document.createElement('div');
+  d.id = 'rotateui';
+  d.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:rgba(6,10,16,.95);color:#e8f1ff;font:600 15px/1.5 system-ui;text-align:center;padding:24px;pointer-events:auto;';
+  d.innerHTML = '<div style="font-size:44px;line-height:1">&#8635;</div><div style="font-size:17px">Rotate your phone to landscape</div><div style="opacity:.72;font-weight:400">FIRELINE plays sideways. Turn the phone so its long edge is flat.</div><button id="rotateanyway" style="margin-top:8px;padding:10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#cfe6ff;font:600 12px system-ui;letter-spacing:.04em;pointer-events:auto;">PLAY IN PORTRAIT ANYWAY</button>';
+  document.body.appendChild(d);
+  d.querySelector('#rotateanyway').addEventListener('click', () => { d.dataset.dismissed = '1'; paintRotate(); });
+  return d;
+}
+function paintRotate() {
+  if (!rotateEl) return;
+  const show = isTouch && portraitNow() && rotateEl.dataset.dismissed !== '1';
+  rotateEl.style.display = show ? 'flex' : 'none';
+}
+async function requestLandscape() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    }
+  } catch (e) { /* fullscreen refused, the lock below or the rotate prompt covers it */ }
+  try {
+    if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+  } catch (e) { /* lock unsupported or refused */ }
+  paintRotate();
+}
+if (isTouch) { rotateEl = buildRotateOverlay(); paintRotate(); }
+window.addEventListener('orientationchange', () => setTimeout(paintRotate, 250));
 
 if (isTouch) {
   ui.keyhint.textContent = 'Left thumb: move · right thumb: look · FIRE to shoot';
@@ -1934,6 +1970,7 @@ function frame(now) {
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   camera.aspect = w / h;
+  paintRotate();
   baseFov = w / h < 0.95 ? 72 : 62;
   camera.fov = baseFov * (1 - (1 - AIM_FOV_RATIO) * aimMix);
   camera.updateProjectionMatrix();
