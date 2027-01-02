@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=79';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=79';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=79';
-import { GLTFLoader } from './GLTFLoader.js?v=79';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=79';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=79';
+import * as THREE from './three.module.min.js?v=98';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=98';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=98';
+import { GLTFLoader } from './GLTFLoader.js?v=98';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=98';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=98';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
