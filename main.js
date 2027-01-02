@@ -1298,6 +1298,36 @@ function buildTouchUI() {
 }
 
 const touchUI = isTouch ? buildTouchUI() : null;
+
+// ---------------------------------------------------------------- aim scope + debug readout
+// A visible scope treatment so the aim state is unmistakable, not just a field-of-view change.
+const scopeEl = (() => {
+  const d = document.createElement('div');
+  d.id = 'scopeui';
+  d.style.cssText = 'position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .10s linear;';
+  d.innerHTML =
+    '<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 24vmin, rgba(0,0,0,.66) 29vmin)"></div>' +
+    '<div style="position:absolute;left:50%;top:50%;width:52vmin;height:52vmin;margin:-26vmin 0 0 -26vmin;border-radius:50%;border:1px solid rgba(255,255,255,.40);box-shadow:inset 0 0 0 1px rgba(0,0,0,.45)"></div>' +
+    '<div style="position:absolute;left:50%;top:50%;width:1px;height:52vmin;margin:-26vmin 0 0 0;background:linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,.60) 22%, rgba(255,255,255,.60) 78%, rgba(255,255,255,0) 100%)"></div>' +
+    '<div style="position:absolute;left:50%;top:50%;height:1px;width:52vmin;margin:0 0 0 -26vmin;background:linear-gradient(to right, rgba(255,255,255,0) 0%, rgba(255,255,255,.60) 22%, rgba(255,255,255,.60) 78%, rgba(255,255,255,0) 100%)"></div>' +
+    '<div style="position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,120,80,.95);box-shadow:0 0 0 1px rgba(0,0,0,.6)"></div>';
+  document.body.appendChild(d);
+  return d;
+})();
+let scopeShown = 0;
+
+// ?debug=1: shows what the stick asked for and where the player actually went, in world space.
+const debugOn = new URLSearchParams(location.search).get('debug') === '1';
+const debugEl = (() => {
+  if (!debugOn) return null;
+  const d = document.createElement('div');
+  d.id = 'debugui';
+  d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:44px;z-index:60;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#eaf2ff;background:rgba(0,0,0,.74);padding:7px 10px;border-radius:8px;pointer-events:none;white-space:pre;text-align:left;';
+  d.textContent = 'debug';
+  document.body.appendChild(d);
+  return d;
+})();
+let lastMv = { x: 0, z: 0 }, lastStick = { x: 0, y: 0 }, dbgT = 0, dbgFrom = null, dbgMoved = null;
 if (isTouch) document.body.classList.add('touch');
 if (touchUI) {
   // Two fire buttons, one fire state. A release only clears firing when the last finger
@@ -1823,6 +1853,27 @@ function updateCamera(m, dt, alpha) {
   }
   p.yaw = look.yaw;
   p.pitch = look.pitch;
+  if (Math.abs(aimMix - scopeShown) > 0.01) { scopeShown = aimMix; scopeEl.style.opacity = String((aimMix * 0.96).toFixed(3)); }
+  if (debugEl) {
+    const nowMs = performance.now();
+    if (!dbgFrom) { dbgFrom = { x: p.x, z: p.z, t: nowMs }; }
+    if (nowMs - dbgT > 120) {
+      dbgT = nowMs;
+      if (nowMs - dbgFrom.t > 500) { dbgMoved = { x: p.x - dbgFrom.x, z: p.z - dbgFrom.z }; dbgFrom = { x: p.x, z: p.z, t: nowMs }; }
+      const camDeg = ((Math.atan2(Math.sin(look.yaw), Math.cos(look.yaw)) * 180 / Math.PI) + 360) % 360;
+      const mvDeg = ((Math.atan2(lastMv.x, lastMv.z) * 180 / Math.PI) + 360) % 360;
+      const mvLen = Math.hypot(lastMv.x, lastMv.z);
+      const actDeg = dbgMoved ? ((Math.atan2(dbgMoved.x, dbgMoved.z) * 180 / Math.PI) + 360) % 360 : null;
+      const actLen = dbgMoved ? Math.hypot(dbgMoved.x, dbgMoved.z) : 0;
+      debugEl.textContent =
+        'cam yaw   ' + camDeg.toFixed(1) + '\n' +
+        'stick     x ' + lastStick.x.toFixed(2) + '  y ' + lastStick.y.toFixed(2) + '\n' +
+        'ask world ' + (mvLen > 0.05 ? mvDeg.toFixed(1) + ' deg  len ' + mvLen.toFixed(2) : 'none') + '\n' +
+        'went      ' + (actLen > 0.3 ? actDeg.toFixed(1) + ' deg  ' + actLen.toFixed(2) + ' m/0.5s' : 'still') + '\n' +
+        'body yaw  ' + ((((p.bodyYaw || 0) * 180 / Math.PI) % 360 + 360) % 360).toFixed(1) + '\n' +
+        'aim ' + (aiming ? 'ON' : 'off') + '  fov ' + camera.fov.toFixed(1);
+    }
+  }
 }
 
 // ---------------------------------------------------------------- hud
@@ -1946,6 +1997,8 @@ function tickOnce() {
   if (keys['a'] || keys['arrowleft']) r -= 1;
   if (touch.stickId !== null) { f += -touch.stickY; r += touch.stickX; }
   const mv = moveFromLook(f, r);
+  lastMv = { x: mv.x, z: mv.z };
+  lastStick = { x: touch.stickId !== null ? touch.stickX : 0, y: touch.stickId !== null ? touch.stickY : 0 };
 
   if (wantReload && aiming) { aiming = false; paintAim(); }
   const input = {
