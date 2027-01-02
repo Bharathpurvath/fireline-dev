@@ -1158,7 +1158,8 @@ function syncChars(m, alpha, dt) {
     const e = c.e;
     const x = lerp(e.px ?? e.x, e.x, alpha);
     const z = lerp(e.pz ?? e.z, e.z, alpha);
-    const yaw = lerpAngle(e.pyaw ?? e.yaw, e.yaw, alpha);
+    const hasBody = e.isPlayer && typeof e.bodyYaw === 'number';
+    const yaw = hasBody ? lerpAngle(e.bodyYaw, e.bodyYaw, alpha) : lerpAngle(e.pyaw ?? e.yaw, e.yaw, alpha);
     const moved = Math.hypot(x - c.lastX, z - c.lastZ);
     c.speed = dt > 0 ? moved / dt : 0;
     c.lastX = x; c.lastZ = z;
@@ -1322,6 +1323,28 @@ function moveFromLook(f, r) {
   };
 }
 
+// Which way the body should face. Shooting or aiming pins it to the camera so the
+// gun and the crosshair agree; otherwise it turns toward where the stick is pushing.
+// Returns null when there is no movement, so a standing character keeps its last facing.
+function bodyTargetYaw() {
+  const shooting = mouseFire || touch.fire || (match && match.player && match.player.fireCd > 0.02);
+  if (aiming || shooting) return look.yaw;
+  let f = 0, r = 0;
+  if (keys['w'] || keys['arrowup']) f += 1;
+  if (keys['s'] || keys['arrowdown']) f -= 1;
+  if (keys['d'] || keys['arrowright']) r += 1;
+  if (keys['a'] || keys['arrowleft']) r -= 1;
+  if (touch.stickId !== null) { f += -touch.stickY; r += touch.stickX; }
+  if (Math.hypot(f, r) < 0.15) return null;
+  const mv = moveFromLook(f, r);
+  return Math.atan2(mv.x, mv.z);
+}
+function turnToward(cur, tgt, rate, dt) {
+  const TAU = Math.PI * 2;
+  let d = ((tgt - cur + Math.PI) % TAU + TAU) % TAU - Math.PI;
+  return cur + d * (1 - Math.exp(-rate * dt));
+}
+
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   keys[k] = true;
@@ -1468,6 +1491,7 @@ function newMatch() {
   });
   buildProps(match);
   look.yaw = match.player.yaw;
+  match.player.bodyYaw = look.yaw;
   look.pitch = -0.08;
   camPos.set(match.player.x, 4, match.player.z + 8);
   acc = 0; prevBullets = 0; ended = false;
@@ -1701,6 +1725,12 @@ function updateCamera(m, dt, alpha) {
     camera.position.y += (Math.random() - 0.5) * shake;
   }
   camera.lookAt(tx + fx * 14, ty + fy * 14 + 0.35, tz + fz * 14);
+  if (typeof p.bodyYaw !== 'number') p.bodyYaw = look.yaw;
+  const bodyTgt = bodyTargetYaw();
+  if (bodyTgt !== null) {
+    const snap = aiming || mouseFire || touch.fire;
+    p.bodyYaw = turnToward(p.bodyYaw, bodyTgt, snap ? 22 : 9, dt);
+  }
   p.yaw = look.yaw;
   p.pitch = look.pitch;
 }
@@ -1920,6 +1950,7 @@ window.__fireline = {
   get fps() { return Math.round(1000 / Math.max(1, frameAvg)); },
   get info() { return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles, shadows: renderer.shadowMap.enabled }; },
   get aiming() { return aiming; },
+  get bodyYaw() { return match && match.player ? +(match.player.bodyYaw || 0).toFixed(1) : null; },
   get aimMix() { return +aimMix.toFixed(3); },
   get fov() { return +camera.fov.toFixed(2); },
   setAim(v) { aiming = !!v; paintAim(); return aiming; },
