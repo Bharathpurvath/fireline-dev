@@ -88,11 +88,11 @@
   #endtitle.lose { color: var(--bad); }
   #endstats { color: var(--dim); font-size: 15px; line-height: 1.8; }
   #endstats b { color: var(--ink); }
-  body.touch #vitals { left: 110px; transform: none; width: min(40vw, 320px); top: calc(50px + env(safe-area-inset-top, 0px)); bottom: auto; }
-  body.touch #weapon { top: calc(176px + env(safe-area-inset-top, 0px)); left: 110px; right: auto; bottom: auto; transform: none; text-align: left; }
+  body.touch #vitals { left: 122px; transform: none; width: min(40vw, 320px); top: calc(50px + env(safe-area-inset-top, 0px)); bottom: auto; }
+  body.touch #weapon { top: calc(176px + env(safe-area-inset-top, 0px)); left: 122px; right: auto; bottom: auto; transform: none; text-align: left; }
   body.touch #wammo { font-size: 18px; }
   body.touch #hint { display: none; }
-  body.touch #feed { top: calc(240px + env(safe-area-inset-top, 0px)); left: 110px; right: auto; width: min(40vw, 300px); text-align: left; }
+  body.touch #feed { top: calc(240px + env(safe-area-inset-top, 0px)); left: 122px; right: auto; width: min(40vw, 300px); text-align: left; }
   /* portrait fallback: the character sits centre-bottom, so the utility column moves to the
      left edge above STAND, clear of both the character and the right-hand fire/AIM column */
   @media (orientation: portrait) {
@@ -163,6 +163,6 @@
 <div id="loading">Loading</div>
 
 <!-- bump ?v= on every deploy: GitHub Pages caches modules for 10 minutes -->
-<script type="module" src="./main.js?v=95"></script>
+<script type="module" src="./main.js?v=96"></script>
 </body>
 </html>
