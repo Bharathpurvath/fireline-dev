@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=78';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=78';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=78';
-import { GLTFLoader } from './GLTFLoader.js?v=78';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=78';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=78';
+import * as THREE from './three.module.min.js?v=79';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=79';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=79';
+import { GLTFLoader } from './GLTFLoader.js?v=79';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=79';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=79';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1022,10 +1022,12 @@ function aimGun(root, gun) {
   const qi = aimQ3.copy(qh).invert();
   const fwd = aimV1.set(0, 0, 1).applyQuaternion(qr).normalize();
   const up = aimV2.set(0, 1, 0).applyQuaternion(qr).normalize();
-  const xi = aimV3.copy(fwd).applyQuaternion(qi).normalize();
+  // the held gun's geometry runs along its local Z (body 0.55 long, barrel out to z=+0.71), with the
+  // grip at -Y. Map +Z onto the body's forward and +Y onto up, then X = Y x Z for a right-handed basis.
+  const zi = aimV3.copy(fwd).applyQuaternion(qi).normalize();
   const yi = aimV4.copy(up).applyQuaternion(qi);
-  yi.sub(aimV5.copy(xi).multiplyScalar(yi.dot(xi))).normalize();
-  const zi = aimV6.copy(xi).cross(yi).normalize();
+  yi.sub(aimV5.copy(zi).multiplyScalar(yi.dot(zi))).normalize();
+  const xi = aimV6.copy(yi).cross(zi).normalize();
   gun.quaternion.setFromRotationMatrix(aimM.makeBasis(xi, yi, zi));
 }
 
