@@ -1,10 +1,10 @@
 import * as THREE from './three.module.min.js?v=99';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=103';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=104';
 import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
-import { createNet, normaliseCode } from './net.js?v=103';
+import { createNet, normaliseCode } from './net.js?v=104';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1699,7 +1699,7 @@ let netMsg = '';
 
 const lobby = document.createElement('div');
 lobby.id = 'lobbyui';
-lobby.style.cssText = 'position:fixed;left:50%;top:calc(50% + 96px);transform:translateX(-50%);z-index:25;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;font:600 12px system-ui;color:#cfe6ff;max-width:92vw;';
+lobby.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:25;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;font:600 12px system-ui;color:#cfe6ff;max-width:92vw;';
 lobby.innerHTML = '<button id="hostbtn" class="ghost" style="pointer-events:auto">HOST ROOM</button>'
   + '<input id="roomcode" placeholder="CODE" maxlength="4" style="width:78px;text-transform:uppercase;text-align:center;background:rgba(10,16,24,.82);border:1px solid rgba(255,255,255,.25);border-radius:9px;color:#eaf2ff;padding:9px 6px;font:700 13px ui-monospace,monospace;letter-spacing:.18em;pointer-events:auto">'
   + '<button id="joinbtn" class="ghost" style="pointer-events:auto">JOIN</button>'
