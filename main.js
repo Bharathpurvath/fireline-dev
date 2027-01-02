@@ -1,10 +1,10 @@
 import * as THREE from './three.module.min.js?v=99';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=105';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=106';
 import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
-import { createNet, normaliseCode } from './net.js?v=105';
+import { createNet, normaliseCode } from './net.js?v=106';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1275,8 +1275,8 @@ function buildTouchUI() {
     <button id="firebtn" style="position:absolute;right:16px;bottom:calc(26px + var(--pad));width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,107,61,.55);color:#fff;font:800 15px/1 system-ui;letter-spacing:.1em;pointer-events:auto;touch-action:none;">FIRE</button>
     <button id="aimbtn" style="position:absolute;right:16px;bottom:calc(196px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe9a8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">AIM</button>
     <button id="firebtn2" style="position:absolute;left:16px;bottom:calc(26px + var(--pad));width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,107,61,.55);color:#fff;font:800 15px/1 system-ui;letter-spacing:.1em;pointer-events:auto;touch-action:none;">FIRE</button>
-    <button id="medbtn" style="position:absolute;right:16px;bottom:calc(128px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#c9f7d8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">MED<br><span id="medcount">0</span></button>
-    <button id="reloadbtn" style="position:absolute;right:110px;bottom:calc(186px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#cfe6ff;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">RELOAD</button>
+    <button id="medbtn" style="position:absolute;right:110px;bottom:calc(186px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#c9f7d8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">MED<br><span id="medcount">0</span></button>
+    <button id="reloadbtn" style="position:absolute;right:16px;bottom:calc(128px + var(--pad));width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(30,44,58,.85);color:#eaf2ff;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">RELOAD<br><span id="reloadcount">0</span></button>
     <button id="jumpbtn" style="position:absolute;right:110px;bottom:calc(124px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe6c9;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">JUMP</button>
     <button id="gloobtn" style="position:absolute;right:110px;bottom:calc(248px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffc7e3;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">GLOO<br><span id="gloocount">0</span></button>
     <button id="stancebtn" style="position:absolute;left:16px;bottom:calc(128px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#d8ffd8;font:800 10px/1.2 system-ui;letter-spacing:.04em;pointer-events:auto;touch-action:none;">STAND</button>
@@ -1698,6 +1698,15 @@ let snapSeq = 0, inSeq = 0, lastSnapAt = 0, netInputTimer = 0, hostSnapTimer = 0
 let netMsg = '';
 let joinTimer = 0;
 
+// The room row lives at the bottom of the screen, so lift the control hint clear of it
+// whenever the lobby is on screen instead of letting the two overlap.
+function layoutKeyhint() {
+  if (!ui.keyhint) return;
+  const on = lobby.style.display !== 'none';
+  const h = on ? lobby.offsetHeight : 0;
+  ui.keyhint.style.transform = on && h ? 'translateY(-' + (h + 10) + 'px)' : '';
+}
+
 const lobby = document.createElement('div');
 lobby.id = 'lobbyui';
 lobby.style.cssText = 'position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:25;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;pointer-events:auto;font:600 12px system-ui;color:#cfe6ff;max-width:92vw;';
@@ -1708,7 +1717,7 @@ lobby.innerHTML = '<button id="hostbtn" class="ghost" style="pointer-events:auto
 document.body.appendChild(lobby);
 const lobbyMsg = lobby.querySelector('#netmsg');
 const codeInput = lobby.querySelector('#roomcode');
-function setNetMsg(t) { netMsg = t; lobbyMsg.textContent = t; }
+function setNetMsg(t) { netMsg = t; lobbyMsg.textContent = t; layoutKeyhint(); }
 lobby.querySelector('#hostbtn').addEventListener('click', () => {
   if (net) { net.destroy(); net = null; }
   netMode = 'host';
@@ -2163,12 +2172,26 @@ function updateHud(m) {
   const rar = RARITY[m.player.weaponRarity || 0];
   ui.wname.textContent = rar === 'white' ? w.name : `${rar} ${w.name}`;
   ui.wname.style.color = m.player.weaponRarity === 2 ? '#ffcf4d' : m.player.weaponRarity === 1 ? '#8ecae6' : '';
-  ui.wammo.innerHTML = `${m.player.mag} <small>/ ${m.player.reserve}</small>`;
+  const reloading = m.player.reloadT > 0;
+  if (reloading) {
+    ui.wammo.innerHTML = `RELOADING <small>/ ${m.player.reserve}</small>`;
+    ui.wammo.style.color = '#ffb45e';
+  } else {
+    ui.wammo.innerHTML = `${m.player.mag} <small>/ ${m.player.reserve}</small>`;
+    ui.wammo.style.color = m.player.mag === 0 ? '#ff7a5c' : '';
+  }
   if (touchUI) {
     touchUI.medCount.textContent = m.player.meds;
     const st = m.player.stance || 'stand';
     touchUI.stance.textContent = st === 'prone' ? 'PRONE' : st === 'crouch' ? 'CROUCH' : 'STAND';
     if (touchUI.glooCount) touchUI.glooCount.textContent = m.player.gloo || 0;
+    if (touchUI.reload) {
+      const rc = touchUI.reload.querySelector('#reloadcount');
+      if (rc) rc.textContent = m.player.reserve;
+      touchUI.reload.style.opacity = reloading ? '0.55' : '1';
+      touchUI.reload.style.borderColor = reloading ? 'rgba(255,180,94,.9)' : 'rgba(255,255,255,.5)';
+      touchUI.reload.style.background = m.player.mag === 0 && !reloading ? 'rgba(255,107,61,.55)' : 'rgba(30,44,58,.85)';
+    }
   }
 
   const lastEvents = m.events.slice(-4);
@@ -2318,7 +2341,8 @@ function frame(now) {
     updateShotFx(match);
     fadePuffs(dt);
     updateHud(match);
-    lobby.style.display = (match.state === 'playing' && !ended) ? 'none' : 'flex';
+    const wantLobby = (match.state === 'playing' && !ended) ? 'none' : 'flex';
+    if (lobby.style.display !== wantLobby) { lobby.style.display = wantLobby; layoutKeyhint(); }
     skyDome.position.copy(camera.position);
     if (horizonMesh) horizonMesh.position.set(camera.position.x, 0, camera.position.z);
     sun.position.set(match.player.x + 46, 78, match.player.z + 30);
