@@ -1,10 +1,10 @@
 import * as THREE from './three.module.min.js?v=99';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=99';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=103';
 import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
-import { createNet, normaliseCode } from './net.js?v=101';
+import { createNet, normaliseCode } from './net.js?v=103';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
