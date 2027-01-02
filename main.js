@@ -1326,12 +1326,17 @@ function moveFromLook(f, r) {
 // Which way the body should face. Shooting or aiming pins it to the camera so the
 // gun and the crosshair agree; otherwise it turns toward where the stick is pushing.
 // Returns null when there is no movement, so a standing character keeps its last facing.
+function shotHoldMs() {
+  const w = match && match.player ? WEAPONS[match.player.weapon] : null;
+  return w ? Math.max(500, w.rate * 1000 + 250) : 500;
+}
 function bodyTargetYaw() {
   const shooting = mouseFire || touch.fire || (match && match.player && match.player.fireCd > 0.02);
   if (shooting) lastShotAt = performance.now();
-  // keep the camera facing for half a second after the last shot, so tapping fire while
-  // running toward the camera cannot flip the body back and forth between shots
-  if (aiming || shooting || performance.now() - lastShotAt < 500) return look.yaw;
+  // keep the camera facing after the last shot, so tapping fire while running toward the
+  // camera cannot flip the body back and forth between shots. A slow weapon needs a longer
+  // hold than its own shot interval or the body turns back between shots.
+  if (aiming || shooting || performance.now() - lastShotAt < shotHoldMs()) return look.yaw;
   let f = 0, r = 0;
   if (keys['w'] || keys['arrowup']) f += 1;
   if (keys['s'] || keys['arrowdown']) f -= 1;
@@ -1731,7 +1736,7 @@ function updateCamera(m, dt, alpha) {
   if (typeof p.bodyYaw !== 'number') p.bodyYaw = look.yaw;
   const bodyTgt = bodyTargetYaw();
   if (bodyTgt !== null) {
-    const snap = aiming || mouseFire || touch.fire || (performance.now() - lastShotAt < 500);
+    const snap = aiming || mouseFire || touch.fire || (performance.now() - lastShotAt < shotHoldMs());
     p.bodyYaw = turnToward(p.bodyYaw, bodyTgt, snap ? 22 : 9, dt);
   }
   p.yaw = look.yaw;
