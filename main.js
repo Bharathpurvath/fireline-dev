@@ -1273,17 +1273,19 @@ function buildTouchUI() {
     </div>
     <button id="firebtn" style="position:absolute;right:16px;bottom:calc(26px + var(--pad));width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,107,61,.55);color:#fff;font:800 15px/1 system-ui;letter-spacing:.1em;pointer-events:auto;touch-action:none;">FIRE</button>
     <button id="aimbtn" style="position:absolute;right:16px;bottom:calc(196px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe9a8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">AIM</button>
+    <button id="firebtn2" style="position:absolute;left:16px;bottom:calc(26px + var(--pad));width:92px;height:92px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(255,107,61,.55);color:#fff;font:800 15px/1 system-ui;letter-spacing:.1em;pointer-events:auto;touch-action:none;">FIRE</button>
     <button id="medbtn" style="position:absolute;right:16px;bottom:calc(128px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#c9f7d8;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">MED<br><span id="medcount">0</span></button>
     <button id="reloadbtn" style="position:absolute;right:82px;bottom:calc(150px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#cfe6ff;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">RELOAD</button>
     <button id="jumpbtn" style="position:absolute;right:82px;bottom:calc(88px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffe6c9;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">JUMP</button>
     <button id="gloobtn" style="position:absolute;right:82px;bottom:calc(212px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#ffc7e3;font:800 11px/1.2 system-ui;letter-spacing:.06em;pointer-events:auto;touch-action:none;">GLOO<br><span id="gloocount">0</span></button>
-    <button id="stancebtn" style="position:absolute;left:16px;bottom:calc(150px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#d8ffd8;font:800 10px/1.2 system-ui;letter-spacing:.04em;pointer-events:auto;touch-action:none;">STAND</button>
+    <button id="stancebtn" style="position:absolute;left:16px;bottom:calc(128px + var(--pad));width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,30,40,.62);color:#d8ffd8;font:800 10px/1.2 system-ui;letter-spacing:.04em;pointer-events:auto;touch-action:none;">STAND</button>
   `;
   document.body.appendChild(wrap);
   return {
     base: wrap.querySelector('#stickbase'),
     knob: wrap.querySelector('#stickknob'),
     fire: wrap.querySelector('#firebtn'),
+    fire2: wrap.querySelector('#firebtn2'),
     aim: wrap.querySelector('#aimbtn'),
     med: wrap.querySelector('#medbtn'),
     reload: wrap.querySelector('#reloadbtn'),
@@ -1298,12 +1300,29 @@ function buildTouchUI() {
 const touchUI = isTouch ? buildTouchUI() : null;
 if (isTouch) document.body.classList.add('touch');
 if (touchUI) {
-  const fireDown = (e) => { e.preventDefault(); touch.fire = true; touchUI.fire.style.background = 'rgba(255,107,61,.85)'; };
-  const fireUp = (e) => { e.preventDefault(); touch.fire = false; touchUI.fire.style.background = 'rgba(255,107,61,.55)'; };
-  touchUI.fire.addEventListener('pointerdown', fireDown);
-  touchUI.fire.addEventListener('pointerup', fireUp);
-  touchUI.fire.addEventListener('pointercancel', fireUp);
-  touchUI.fire.addEventListener('pointerleave', fireUp);
+  // Two fire buttons, one fire state. A release only clears firing when the last finger
+  // on either button is gone, so pressing both never cancels the other's hold.
+  const firePointers = new Set();
+  const firePaint = (btn, on) => { btn.style.background = on ? 'rgba(255,107,61,.85)' : 'rgba(255,107,61,.55)'; };
+  const fireDown = (btn) => (e) => {
+    e.preventDefault();
+    firePointers.add(e.pointerId);
+    touch.fire = true;
+    firePaint(btn, true);
+  };
+  const fireUp = (btn) => (e) => {
+    e.preventDefault();
+    firePointers.delete(e.pointerId);
+    firePaint(btn, false);
+    if (firePointers.size === 0) touch.fire = false;
+  };
+  for (const btn of [touchUI.fire, touchUI.fire2]) {
+    if (!btn) continue;
+    btn.addEventListener('pointerdown', fireDown(btn));
+    btn.addEventListener('pointerup', fireUp(btn));
+    btn.addEventListener('pointercancel', fireUp(btn));
+    btn.addEventListener('pointerleave', fireUp(btn));
+  }
   touchUI.med.addEventListener('pointerdown', (e) => { e.preventDefault(); wantHeal = true; });
   touchUI.reload.addEventListener('pointerdown', (e) => { e.preventDefault(); wantReload = true; });
   touchUI.aim.addEventListener('pointerdown', (e) => { e.preventDefault(); aiming = !aiming; paintAim(); });
