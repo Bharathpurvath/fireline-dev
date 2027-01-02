@@ -98,7 +98,7 @@ export function createNet(onEvent) {
       });
       conn.on('data', (msg) => onEvent('data', { id: conn.peer, msg: msg }));
       conn.on('close', () => onEvent('guest-left', { id: conn.peer }));
-      conn.on('error', () => onEvent('error', { code: 'channel-error', message: 'The channel to the host failed.' }));
+      conn.on('error', () => onEvent('error', { code: 'channel-error', message: 'The channel to the host failed. Same wifi on both phones is the most reliable.' }));
     });
     peer.on('disconnected', () => {
       if (destroyed) return;

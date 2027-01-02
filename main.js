@@ -1,10 +1,10 @@
 import * as THREE from './three.module.min.js?v=99';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=104';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=105';
 import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
-import { createNet, normaliseCode } from './net.js?v=104';
+import { createNet, normaliseCode } from './net.js?v=105';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1696,6 +1696,7 @@ const remoteSeats = new Map(); // host: connection id -> entity index
 let mySeat = -1;             // guest: which entity is mine
 let snapSeq = 0, inSeq = 0, lastSnapAt = 0, netInputTimer = 0, hostSnapTimer = 0;
 let netMsg = '';
+let joinTimer = 0;
 
 const lobby = document.createElement('div');
 lobby.id = 'lobbyui';
@@ -1724,6 +1725,12 @@ lobby.querySelector('#joinbtn').addEventListener('click', () => {
   setNetMsg('Joining ' + c + '...');
   net = createNet(onNetEvent);
   window.__flnet = net;
+  clearTimeout(joinTimer);
+  joinTimer = setTimeout(() => {
+    if (netMode === 'guest' && myNetId === null) {
+      setNetMsg('Could not reach room ' + c + '. Same wifi on both phones is the most reliable; try again or pick another code.');
+    }
+  }, 18000);
   net.join(c);
 });
 
@@ -1734,7 +1741,11 @@ function onNetEvent(kind, p2) {
     if (!match || match.state === 'over') { startHostMatch(); }
     seatGuest(p2.id);
   }
-  else if (kind === 'connected') { myNetId = p2.id; setNetMsg('Connected - waiting for the host'); }
+  else if (kind === 'connected') {
+    myNetId = p2.id;
+    clearTimeout(joinTimer);
+    setNetMsg('Connected - waiting for the host');
+  }
   else if (kind === 'data') { onNetData(p2.id, p2.msg); }
   else if (kind === 'guest-left') {
     const idx = remoteSeats.get(p2.id);
@@ -1745,7 +1756,10 @@ function onNetEvent(kind, p2) {
     }
     setNetMsg('A player left');
   }
-  else if (kind === 'error') { setNetMsg(p2.message || 'Connection problem'); }
+  else if (kind === 'error') {
+    clearTimeout(joinTimer);
+    setNetMsg(p2.message || 'Connection problem');
+  }
 }
 
 function onNetData(id, msg) {
