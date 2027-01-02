@@ -1242,7 +1242,7 @@ let wantReload = false, wantHeal = false;
 
 // aim toggle - tap to aim, no scope overlay. Field of view and look speed both
 // drop to 70% of normal, eased in quickly so the zoom reads as a snap not a drift.
-let aiming = false, aimMix = 0, baseFov = 62;
+let aiming = false, aimMix = 0, baseFov = 62, lastShotAt = -1e9;
 const AIM_FOV_RATIO = 0.70;
 const AIM_LOOK_RATIO = 0.70;
 const AIM_EASE = 14;
@@ -1328,7 +1328,10 @@ function moveFromLook(f, r) {
 // Returns null when there is no movement, so a standing character keeps its last facing.
 function bodyTargetYaw() {
   const shooting = mouseFire || touch.fire || (match && match.player && match.player.fireCd > 0.02);
-  if (aiming || shooting) return look.yaw;
+  if (shooting) lastShotAt = performance.now();
+  // keep the camera facing for half a second after the last shot, so tapping fire while
+  // running toward the camera cannot flip the body back and forth between shots
+  if (aiming || shooting || performance.now() - lastShotAt < 500) return look.yaw;
   let f = 0, r = 0;
   if (keys['w'] || keys['arrowup']) f += 1;
   if (keys['s'] || keys['arrowdown']) f -= 1;
@@ -1728,7 +1731,7 @@ function updateCamera(m, dt, alpha) {
   if (typeof p.bodyYaw !== 'number') p.bodyYaw = look.yaw;
   const bodyTgt = bodyTargetYaw();
   if (bodyTgt !== null) {
-    const snap = aiming || mouseFire || touch.fire;
+    const snap = aiming || mouseFire || touch.fire || (performance.now() - lastShotAt < 500);
     p.bodyYaw = turnToward(p.bodyYaw, bodyTgt, snap ? 22 : 9, dt);
   }
   p.yaw = look.yaw;
