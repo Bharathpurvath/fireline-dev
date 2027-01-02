@@ -1,9 +1,9 @@
-import * as THREE from './three.module.min.js?v=74';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=74';
-import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=74';
-import { GLTFLoader } from './GLTFLoader.js?v=74';
-import { clone as cloneSkeleton } from './SkeletonUtils.js?v=74';
-import { mergeGeometries } from './BufferGeometryUtils.js?v=74';
+import * as THREE from './three.module.min.js?v=75';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=75';
+import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=75';
+import { GLTFLoader } from './GLTFLoader.js?v=75';
+import { clone as cloneSkeleton } from './SkeletonUtils.js?v=75';
+import { mergeGeometries } from './BufferGeometryUtils.js?v=75';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -385,9 +385,9 @@ function buildFacades(m) {
       c.width = 256; c.height = 48;
       const g = c.getContext('2d');
       g.fillStyle = '#e8e2d2'; g.fillRect(0, 0, 256, 48);
-      g.fillStyle = '#2a2f26'; g.font = 'bold 30px Arial, sans-serif';
+      g.fillStyle = '#161a14'; g.font = 'bold 38px Arial, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('SUPPLY', 128, 26);
+      g.fillText('SUPPLY', 128, 25);
       const t = new THREE.CanvasTexture(c);
       t.anisotropy = 4;
       return t;
@@ -735,10 +735,11 @@ function buildProps(m) {
     for (let k = 0; k < n && tn < TUFT_N; k++) {
       const ang = a0 + (rndT() - 0.5) * 1.6;
       const rr = Math.max(o.w, o.d) * 0.44 + (rndT() - 0.35) * 0.24;
-      const sc = 0.7 + rndT() * 0.5;
+      const sc = 0.85 + rndT() * 0.55;
       tmpQ.setFromEuler(new THREE.Euler((rndT() - 0.5) * 0.4, rndT() * 6.28, (rndT() - 0.5) * 0.4));
       tmpV.set(o.x + Math.cos(ang) * rr, 0, o.z + Math.sin(ang) * rr);
-      tmpS.set(sc, sc * (0.8 + rndT() * 0.6), sc);
+      // taller than the open-field tufts: at play distance these have to survive the shrink
+      tmpS.set(sc, sc * (1.25 + rndT() * 0.7), sc);
       tmpMat.compose(tmpV, tmpQ, tmpS);
       tuftMesh.setMatrixAt(tn, tmpMat);
       tuftMesh.setColorAt(tn, col.setHex(TUFT_COLS[tn % TUFT_COLS.length]));
@@ -1014,7 +1015,10 @@ function makeGun(root) {
     const k = ws.x > 0 ? 1 / ws.x : 1;
     gun.scale.setScalar(k);
     gun.position.set(0, 0.02 * k, 0.08 * k);
-    gun.rotation.set(Math.PI / 2, 0, 0);
+    // the gun geometry runs along its own x; in hand space that axis points across the body,
+    // which is why the barrel appeared to float beside the character. z=+90 turns it to point
+    // forward out of the hand.
+    gun.rotation.set(0, 0, Math.PI / 2);
     hand.add(gun);
   } else {
     // no hand bone found: keep the character visibly armed anyway
