@@ -1,10 +1,10 @@
 import * as THREE from './three.module.min.js?v=99';
-import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32 } from './sim.js?v=106';
+import { createMatch, step, countAlive, WEAPONS, WORLD, HALF, RARITY, AREAS, areaAt, mulberry32, hasLineOfSight, PISTOL_RESERVE } from './sim.js?v=107';
 import { loadProfile, saveProfile, recordMatch, signInWithGoogle, googleConfigured } from './auth.js?v=99';
 import { GLTFLoader } from './GLTFLoader.js?v=99';
 import { clone as cloneSkeleton } from './SkeletonUtils.js?v=99';
 import { mergeGeometries } from './BufferGeometryUtils.js?v=99';
-import { createNet, normaliseCode } from './net.js?v=106';
+import { createNet, normaliseCode } from './net.js?v=107';
 
 // ---------------------------------------------------------------- setup
 const canvas = document.getElementById('game');
@@ -1457,6 +1457,32 @@ function moveFromLook(f, r) {
   };
 }
 
+// Scope assist: while the scope is open, the aim eases onto the enemy nearest the crosshair
+// inside a narrow cone, at a limited range, and only when nothing is in the way. It pulls,
+// it never teleports, and it lets go the moment the target leaves that cone.
+const SCOPE_CONE = 0.13;   // radians off centre, about 7.5 degrees either side
+const SCOPE_RANGE = 34;    // metres
+const SCOPE_EASE = 9;      // per second: roughly an eighth of a second to settle
+function scopeAssist(dt) {
+  if (!match || !match.player || !match.player.alive) return;
+  const p = match.player;
+  let best = null, bestDiff = SCOPE_CONE;
+  for (const e of match.entities) {
+    if (e === p || !e.alive) continue;
+    const dx = e.x - p.x, dz = e.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 1.2 || d > SCOPE_RANGE) continue;
+    let diff = Math.atan2(dx, dz) - look.yaw;
+    diff = ((diff + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    const a = Math.abs(diff);
+    if (a >= bestDiff) continue;
+    if (!hasLineOfSight(match, p.x, p.z, e.x, e.z)) continue;
+    bestDiff = a; best = { diff: diff, d: d };
+  }
+  if (!best) return;
+  look.yaw += best.diff * Math.min(1, dt * SCOPE_EASE);
+}
+
 // Which way the body should face. Shooting or aiming pins it to the camera so the
 // gun and the crosshair agree; otherwise it turns toward where the stick is pushing.
 // Returns null when there is no movement, so a standing character keeps its last facing.
@@ -2174,10 +2200,11 @@ function updateHud(m) {
   ui.wname.style.color = m.player.weaponRarity === 2 ? '#ffcf4d' : m.player.weaponRarity === 1 ? '#8ecae6' : '';
   const reloading = m.player.reloadT > 0;
   if (reloading) {
-    ui.wammo.innerHTML = `RELOADING <small>/ ${m.player.reserve}</small>`;
+    ui.wammo.innerHTML = `RELOADING <small>/ ${m.player.reserve >= PISTOL_RESERVE ? '\u221E' : m.player.reserve}</small>`;
     ui.wammo.style.color = '#ffb45e';
   } else {
-    ui.wammo.innerHTML = `${m.player.mag} <small>/ ${m.player.reserve}</small>`;
+    const resTxt = m.player.reserve >= PISTOL_RESERVE ? '\u221E' : m.player.reserve;
+    ui.wammo.innerHTML = `${m.player.mag} <small>/ ${resTxt}</small>`;
     ui.wammo.style.color = m.player.mag === 0 ? '#ff7a5c' : '';
   }
   if (touchUI) {
@@ -2286,6 +2313,7 @@ function tickOnce() {
   lastStick = { x: touch.stickId !== null ? touch.stickX : 0, y: touch.stickId !== null ? touch.stickY : 0 };
 
   if (wantReload && aiming) { aiming = false; paintAim(); }
+  if (aiming) scopeAssist(TICK);
   camera.getWorldDirection(_aimDir);
   p.aimPoint = { x: camera.position.x + _aimDir.x * 60, z: camera.position.z + _aimDir.z * 60 };
   const input = {

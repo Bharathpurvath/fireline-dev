@@ -4,6 +4,7 @@ export const WORLD = 320;
 export const HALF = WORLD / 2;
 export const TAU = Math.PI * 2;
 
+export const PISTOL_RESERVE = 999; // "unlimited": the pistol is always a way back to ammo
 export const BOT_REACH = 18; // bots keep the old pistol reach even though the player's pistol now goes further
 export const WEAPONS = {
   pistol: { id: 'pistol', name: 'Pistol', dmg: 22, rate: 0.28, mag: 12, reserve: 36, range: 30, spread: 0.012, pellets: 1, auto: false, reload: 1.1, color: 0xffd166 },
@@ -192,7 +193,9 @@ function spawnAll(m, botCount) {
     }
   }
   const player = makeEntity(m, { isPlayer: true, name: 'You', x: p.x, z: p.z });
-  player.reserve = 24;
+  // The pistol is the fallback that can never leave you holding a dead gun, so its reserve
+  // is effectively unlimited (shown as an infinity sign on the HUD).
+  player.reserve = PISTOL_RESERVE;
   m.player = player;
   m.entities.push(player);
   for (let i = 0; i < botCount; i++) {
@@ -727,6 +730,13 @@ export function step(m, dt, input) {
         const take = Math.min(need, e.reserve);
         e.mag += take; e.reserve -= take;
       }
+    }
+    // a picked-up gun that is empty and has no reserve left hands the pistol back,
+    // so no entity can ever be stuck holding a weapon that cannot fire
+    if (e.mag === 0 && e.reserve <= 0 && e.weapon !== 'pistol') {
+      e.weapon = 'pistol'; e.weaponRarity = 0; e.reloadT = 0;
+      e.mag = WEAPONS.pistol.mag; e.reserve = PISTOL_RESERVE;
+      if (e.isPlayer) m.events.push({ t: m.t, text: 'Out of ammo - pistol back in hand', kind: 'neutral' });
     }
     if (e.airborne) {
       e.vy -= 22 * dt;
