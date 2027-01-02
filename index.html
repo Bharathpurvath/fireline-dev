@@ -64,6 +64,10 @@
   #crosshair i.dot { left: 12px; top: 12px; width: 2px; height: 2px; background: var(--hot); box-shadow: 0 0 0 1px rgba(0,0,0,.72); }
   #hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(96px + var(--pad)); font-size: 12px; color: var(--dim); text-align: center; opacity: .9; }
   #hint.touch { bottom: calc(132px + var(--pad)); }
+  /* touch: fire buttons own the bottom corners, so the vitals sit above them */
+  body.touch #vitals { bottom: calc(128px + var(--pad)); }
+  body.touch #weapon { bottom: calc(128px + var(--pad)); }
+  body.touch #hint { bottom: calc(206px + var(--pad)); }
 
   #vignette { position: fixed; inset: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .18s ease; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(190,20,45,.55) 100%); }
   #hitmark { position: fixed; left: 50%; top: 50%; z-index: 6; pointer-events: none; width: 26px; height: 26px; margin: -13px 0 0 -13px; opacity: 0; }
@@ -156,6 +160,6 @@
 <div id="loading">Loading</div>
 
 <!-- bump ?v= on every deploy: GitHub Pages caches modules for 10 minutes -->
-<script type="module" src="./main.js?v=86"></script>
+<script type="module" src="./main.js?v=87"></script>
 </body>
 </html>
